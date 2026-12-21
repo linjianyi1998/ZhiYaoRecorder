@@ -50,36 +50,35 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v2.9.0_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v3.0.0_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           if [ -f "Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget" ]; then
             ldid -SZhiYaoWidget/ZhiYaoWidget.entitlements Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget
           fi
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v2.9.0_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v2.9.0_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v3.0.0_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v3.0.0_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v2.9.0_TrollStore
-          path: ZhiYaoRecorder_v2.9.0_TrollStore.ipa
+          name: ZhiYaoRecorder_v3.0.0_TrollStore
+          path: ZhiYaoRecorder_v3.0.0_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.9.0
-          name: 知遥录音 v2.9.0 (修复妙手回春/更新检查 + 后台保活 + 移除主界面遮挡悬浮球)
+          tag_name: v3.0.0
+          name: 知遥录音 v3.0.0 (跨 App 全局系统悬浮球里程碑版)
           body: |
-            ## 知遥录音 v2.9.0
+            ## 知遥录音 v3.0.0 · 跨 App 全局系统悬浮球
 
-            - **修复「妙手回春」**：改用 `FBSSystemService` + `SBSRelaunchAction` 原生私有 API 重启 SpringBoard（补齐 `com.apple.frontboard.shutdown` entitlement），告别「未找到 killall 二进制」
-            - **修复「立即检查更新」**：补齐 `Accept: application/vnd.github+json` 请求头、`/releases` 列表兜底与真实 HTTP 状态码提示
-            - **新增后台静音保活 (`BackgroundKeepAliveService`)**：开启自动录音后退到后台自动维持零音量混合通道，避免系统秒冻结 `CallMonitorService`
-            - **主界面去遮挡**：悬浮球默认不在「录音」主界面常驻显示；右上角新增清爽的一键开始/停止录音按钮
+            - **新增 `GlobalHUDController`**（参考开源 `TrollSpeed` 与 `TRApp` 同款机制：`SBSAccessibilityWindowHostingController` + `registerWindowWithContextID:atLevel:`）
+            - 通话接通（来电 / 去电 / Telegram CallKit）时自动弹出全局悬浮球并自动开始录音；挂断自动保存并收起；点击悬浮球可手动停止
+            - 「设置 → 悬浮球」新增 **「立即开启全局悬浮球测试」** 与实时宿主 `contextID` 状态展示，可切回桌面/电话/微信/TG 直接查看效果
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v2.9.0_TrollStore.ipa
+          files: ZhiYaoRecorder_v3.0.0_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

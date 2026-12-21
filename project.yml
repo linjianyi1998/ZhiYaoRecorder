@@ -8,8 +8,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "2.9.0"
-    CURRENT_PROJECT_VERSION: "2901"
+    MARKETING_VERSION: "3.0.0"
+    CURRENT_PROJECT_VERSION: "3001"
     SWIFT_VERSION: "5.9"
     TARGETED_DEVICE_FAMILY: "1"
     SUPPORTED_PLATFORMS: iphoneos
@@ -44,8 +44,8 @@ targets:
         CFBundleDisplayName: 知遥录音
         CFBundleName: ZhiYaoRecorder
         CFBundleIdentifier: com.zhiyao.recorder
-        CFBundleShortVersionString: "2.9.0"
-        CFBundleVersion: "2901"
+        CFBundleShortVersionString: "3.0.0"
+        CFBundleVersion: "3001"
         CFBundlePackageType: APPL
         CFBundleExecutable: $(EXECUTABLE_NAME)
         CFBundleDevelopmentRegion: zh_CN

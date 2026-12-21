@@ -241,13 +241,35 @@ struct NotificationSettingsView: View {
 // 3. 悬浮球
 struct FloatingBallSettingsView: View {
     @EnvironmentObject var store: RecordingStore
+    @StateObject private var hud = GlobalHUDController.shared
     private let actions = ["打开实时字幕", "开始/停止录音", "无动作"]
 
     var body: some View {
         Form {
+            Section("跨 App 全局悬浮窗（TrollStore 宿主）") {
+                StyledStatusRow(
+                    icon: "macwindow.on.rectangle",
+                    color: hud.isShowing ? .green : .gray,
+                    title: "宿主状态",
+                    value: hud.lastStatus,
+                    valueColor: hud.isShowing ? .green : .secondary
+                )
+                StyledActionRow(
+                    icon: hud.isShowing ? "eye.slash.fill" : "play.circle.fill",
+                    color: hud.isShowing ? .red : .blue,
+                    title: hud.isShowing ? "关闭全局悬浮球" : "立即开启全局悬浮球测试",
+                    subtitle: "开启后切回桌面 / 电话 / 微信 / TG 查看效果"
+                ) {
+                    if hud.isShowing {
+                        hud.hide()
+                    } else {
+                        hud.show()
+                    }
+                }
+            }
             Section("显示与识别") {
-                StyledToggleRow(icon: "eye", color: .blue, title: "始终显示", subtitle: "在「录音」页面显示悬浮按钮", isOn: $store.settings.floatingBallAlwaysShow)
-                StyledToggleRow(icon: "phone.badge.waveform", color: .green, title: "通话场景识别", isOn: $store.settings.floatingBallCallDetect)
+                StyledToggleRow(icon: "eye", color: .blue, title: "始终显示", subtitle: "在应用内常驻显示悬浮球（默认关）", isOn: $store.settings.floatingBallAlwaysShow)
+                StyledToggleRow(icon: "phone.badge.waveform", color: .green, title: "通话场景自动弹出", subtitle: "来去电/TG 接通时自动弹出全局悬浮球", isOn: $store.settings.floatingBallCallDetect)
                 StyledToggleRow(icon: "waveform.path.ecg", color: .orange, title: "声级计", subtitle: "录音时随音量呼吸波动", isOn: $store.settings.floatingBallShowLevelMeter)
                 StyledToggleRow(icon: "lock.display", color: .indigo, title: "在锁定屏幕显示", isOn: $store.settings.floatingBallShowOnLockScreen)
                 StyledToggleRow(icon: "eye.slash", color: .gray, title: "截屏时隐藏", isOn: $store.settings.floatingBallHideInScreenshot)

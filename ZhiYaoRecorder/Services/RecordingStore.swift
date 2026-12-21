@@ -89,8 +89,11 @@ final class RecordingStore: ObservableObject {
         let monitor = CallMonitorService.shared
         monitor.onCallConnected = { [weak self] source, label in
             guard let self = self else { return }
-            guard self.settings.serviceEnabled,
-                  self.settings.autoRecord,
+            guard self.settings.serviceEnabled else { return }
+            if self.settings.floatingBallCallDetect && self.settings.appAllowFloatingBall {
+                GlobalHUDController.shared.show()
+            }
+            guard self.settings.autoRecord,
                   self.settings.appAllowAutoRecord,
                   !self.audio.isRecording else { return }
             self.activeCallRecordingSource = source
@@ -106,6 +109,9 @@ final class RecordingStore: ObservableObject {
                 )
                 self.activeCallRecordingSource = .memo
                 self.activeCallRecordingTitle = nil
+            }
+            if !self.settings.floatingBallAlwaysShow {
+                GlobalHUDController.shared.hide()
             }
         }
         if settings.autoRecord && settings.serviceEnabled {
