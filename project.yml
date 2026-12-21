@@ -8,8 +8,8 @@ options:
 
 settings:
   base:
-    MARKETING_VERSION: "2.3.0"
-    CURRENT_PROJECT_VERSION: "2301"
+    MARKETING_VERSION: "2.4.0"
+    CURRENT_PROJECT_VERSION: "2401"
     SWIFT_VERSION: "5.9"
     TARGETED_DEVICE_FAMILY: "1"
     SUPPORTED_PLATFORMS: iphoneos
@@ -27,6 +27,9 @@ targets:
     platform: iOS
     sources:
       - path: ZhiYaoRecorder
+    dependencies:
+      - target: ZhiYaoWidget
+        embed: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zhiyao.recorder
@@ -41,8 +44,8 @@ targets:
         CFBundleDisplayName: 知遥录音
         CFBundleName: ZhiYaoRecorder
         CFBundleIdentifier: com.zhiyao.recorder
-        CFBundleShortVersionString: "2.3.0"
-        CFBundleVersion: "2301"
+        CFBundleShortVersionString: "2.4.0"
+        CFBundleVersion: "2401"
         CFBundlePackageType: APPL
         CFBundleExecutable: $(EXECUTABLE_NAME)
         CFBundleDevelopmentRegion: zh_CN
@@ -74,3 +77,18 @@ targets:
         NSLocalNetworkUsageDescription: "用于启动本地局域网 WebDAV/浏览器导出服务，方便传输录音文件。"
         NSAppTransportSecurity:
           NSAllowsArbitraryLoads: true
+
+  ZhiYaoWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: ZhiYaoWidget
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zhiyao.recorder.widget
+        PRODUCT_NAME: ZhiYaoWidget
+        INFOPLIST_FILE: ZhiYaoWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ZhiYaoWidget/ZhiYaoWidget.entitlements
+        GENERATE_INFOPLIST_FILE: "NO"
+        APPLICATION_EXTENSION_API_ONLY: "YES"
+        SKIP_INSTALL: "YES"

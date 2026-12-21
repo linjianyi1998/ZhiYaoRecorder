@@ -4,6 +4,8 @@ import SwiftUI
 struct CallRecordingSettingsView: View {
     @EnvironmentObject var store: RecordingStore
     @StateObject private var callMonitor = CallMonitorService.shared
+    @State private var aqTesting: Bool = false
+    @State private var aqStatus: String = "未测试"
 
     var body: some View {
         Form {
@@ -13,7 +15,7 @@ struct CallRecordingSettingsView: View {
                     LabeledContent("当前通话", value: callMonitor.currentNumber)
                 }
                 LabeledContent("底层引擎", value: "CallKit + TelephonyUtilities")
-                LabeledContent("音频采集", value: "AVAudioRecorder + AudioQueue Tap")
+                LabeledContent("音频采集", value: "AVAudioRecorder + AudioQueue")
             }
             Section("录制策略") {
                 Toggle("自动录音", isOn: $store.settings.autoRecord)
@@ -21,8 +23,37 @@ struct CallRecordingSettingsView: View {
                 Toggle("快速录音", isOn: $store.settings.quickRecord)
                 Toggle("播放录音警告", isOn: $store.settings.playRecordWarning)
             }
+            Section("AudioQueue 低层引擎真机测试") {
+                LabeledContent("测试状态", value: aqStatus)
+                Button(aqTesting ? "停止 AudioQueue 测试并保存" : "启动 AudioQueue WAV 采集测试") {
+                    if aqTesting {
+                        let res = AudioQueueTapRecorder.shared.stop()
+                        aqTesting = false
+                        aqStatus = String(format: "已停止（%.1f 秒）", res.duration)
+                        DiagnosticLog.shared.add("AudioQueue 测试停止: \(aqStatus)")
+                        store.showToast(aqStatus)
+                    } else {
+                        let name = "AQTEST_\(Int(Date().timeIntervalSince1970)).wav"
+                        let url = RecordingStore.recordingsDirectory().appendingPathComponent(name)
+                        let ok = AudioQueueTapRecorder.shared.start(outputURL: url) { level, elapsed in
+                            aqStatus = String(format: "采集中 %.1fs / 电平 %.2f", elapsed, level)
+                        }
+                        if ok {
+                            aqTesting = true
+                            DiagnosticLog.shared.add("AudioQueue 测试启动成功: \(name)")
+                        } else {
+                            aqStatus = "启动失败（详见诊断日志）"
+                            DiagnosticLog.shared.add("AudioQueue 测试启动失败")
+                        }
+                    }
+                }
+                Button("模拟微信通话触发测试") {
+                    DarwinNotifyBridge.shared.post(DarwinNotifyBridge.trWeChatUpdate)
+                    store.showToast("已发送微信桥接测试通知")
+                }
+            }
             Section("权限说明") {
-                Text("v2.0.0 已对标 TRApp 4.8.2 注入 CanTapTelephony / SystemWideTap / app-tap / CanRecordWithoutSessionActivation / callservicesd 等 TrollStore 私有 entitlements，接通来去电时可自动启动录制并在挂断后保存波形。")
+                Text("v2.4.0 已内置桌面「知遥小组件」(WidgetKit)，可在桌面长按添加快速开始/停止录音。电话/Telegram 走 CallKit 自动检测，微信通话可由跨进程桥接通知自动联动。")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }

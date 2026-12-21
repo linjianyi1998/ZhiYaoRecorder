@@ -28,7 +28,7 @@ final class RecordingStore: ObservableObject {
     private init() {
         self.settings = AppSettings.load()
         Self.ensureDirectories()
-        self.metadataURL = Self.recordingsDirectory().appendingPathComponent("zhiyao_recordings_meta_v2.json")
+        self.metadataURL = Self.recordingsDirectory().appendingPathComponent("zhiyao_recordings_meta_v3.json")
         self.loadItems()
         if settings.enableFaceID {
             AuthService.shared.isLocked = true
@@ -318,10 +318,62 @@ final class RecordingStore: ObservableObject {
             if logSample {
                 let keys = d.keys.sorted().prefix(20).joined(separator: ", ")
                 DiagnosticLog.shared.add("样例元数据[\(file.lastPathComponent)]键: \(keys)")
+                if let primary = d["PrimaryCall"] as? [String: Any] {
+                    let pkeys = primary.keys.sorted().prefix(25).joined(separator: ", ")
+                    DiagnosticLog.shared.add("PrimaryCall 子键: \(pkeys)")
+                }
             }
+            parseTRAppManifest(d, into: &out)
             extractFields(from: d, into: &out)
         }
         return out
+    }
+
+    /// 针对 TRApp 4.8.2 的 manifest.plist 结构精准解析（PrimaryCall / ActiveCalls / CreatedAt / Duration）
+    private static func parseTRAppManifest(_ dict: [String: Any], into out: inout ParsedFolderMeta) {
+        if let dur = dict["Duration"] as? NSNumber, dur.doubleValue > 0 {
+            out.duration = dur.doubleValue
+        }
+        if let created = dict["CreatedAt"] as? Date {
+            out.date = created
+        } else if let createdNum = dict["CreatedAt"] as? NSNumber, createdNum.doubleValue > 1_000_000_000 {
+            let secs = createdNum.doubleValue > 10_000_000_000 ? createdNum.doubleValue / 1000.0 : createdNum.doubleValue
+            out.date = Date(timeIntervalSince1970: secs)
+        }
+
+        let candidateCall: [String: Any]? = {
+            if let p = dict["PrimaryCall"] as? [String: Any] { return p }
+            if let arr = dict["ActiveCalls"] as? [[String: Any]], let first = arr.first { return first }
+            return nil
+        }()
+
+        if let call = candidateCall {
+            // 尝试提取联系人姓名/备注/号码
+            let titleKeys = ["displayName", "contactName", "callerName", "remark", "nickname", "name", "DisplayName", "ContactName", "CallerName", "Remark", "Name"]
+            for tk in titleKeys {
+                if let v = call[tk] as? String, !v.trimmingCharacters(in: .whitespaces).isEmpty {
+                    out.title = v
+                    break
+                }
+            }
+            let phoneKeys = ["phoneNumber", "destinationID", "handle", "remoteParticipant", "phone", "number", "PhoneNumber", "DestinationID", "Handle", "RemoteParticipant", "Identifier", "identifier"]
+            for pk in phoneKeys {
+                if let v = call[pk] as? String, !v.trimmingCharacters(in: .whitespaces).isEmpty {
+                    out.phone = v
+                    break
+                }
+            }
+            // 判断来源（微信 / Telegram / 来电 / 去电）
+            let providerStr = ((call["provider"] as? String) ?? (call["Provider"] as? String) ?? (call["bundleIdentifier"] as? String) ?? (call["BundleIdentifier"] as? String) ?? (call["app"] as? String) ?? "").lowercased()
+            if providerStr.contains("wechat") || providerStr.contains("weixin") || providerStr.contains("micromessenger") || providerStr.contains("tencent.xin") {
+                out.source = .wechat
+            } else {
+                let isOut = (call["isOutgoing"] as? Bool) ?? (call["IsOutgoing"] as? Bool) ?? (call["outgoing"] as? Bool)
+                let isIn = (call["isIncoming"] as? Bool) ?? (call["IsIncoming"] as? Bool) ?? (call["incoming"] as? Bool)
+                if isOut == true { out.source = .outgoing }
+                else if isIn == true { out.source = .incoming }
+            }
+        }
     }
 
     private static func extractFields(from dict: [String: Any], into out: inout ParsedFolderMeta) {

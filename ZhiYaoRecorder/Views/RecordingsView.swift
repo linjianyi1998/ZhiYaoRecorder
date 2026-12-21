@@ -282,15 +282,25 @@ struct RecordingsView: View {
                     .font(.system(size: 14))
                     .foregroundColor(.secondary)
                 Spacer()
-                if isThisPlaying {
-                    Label("播放中", systemImage: "speaker.wave.2.fill")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundColor(.orange)
-                } else if !item.locationName.isEmpty {
-                    Image(systemName: "location.fill")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
+                Button {
+                    let url = store.fileURL(for: item)
+                    if item.isSampleDemo || !FileManager.default.fileExists(atPath: url.path) {
+                        store.showToast("音频文件不存在")
+                    } else {
+                        audio.togglePlay(item: item, url: url)
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: isThisPlaying ? "pause.circle.fill" : "play.circle.fill")
+                            .font(.system(size: 18))
+                        if isThisPlaying {
+                            Text("播放中")
+                                .font(.caption2.weight(.semibold))
+                        }
+                    }
+                    .foregroundColor(isThisPlaying ? .orange : Color.zyPrimary)
                 }
+                .buttonStyle(.borderless)
             }
         }
     }
