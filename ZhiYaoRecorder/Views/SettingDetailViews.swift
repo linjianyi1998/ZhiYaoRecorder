@@ -269,7 +269,7 @@ struct FloatingBallSettingsView: View {
             }
             Section("显示与识别") {
                 StyledToggleRow(icon: "eye", color: .blue, title: "始终显示", subtitle: "在应用内常驻显示悬浮球（默认关）", isOn: $store.settings.floatingBallAlwaysShow)
-                StyledToggleRow(icon: "phone.badge.waveform", color: .green, title: "通话场景自动弹出", subtitle: "来去电/TG 接通时自动弹出全局悬浮球", isOn: $store.settings.floatingBallCallDetect)
+                StyledToggleRow(icon: "phone.arrow.up.right.fill", color: .green, title: "通话场景自动弹出", subtitle: "来去电/TG 接通时自动弹出全局悬浮球", isOn: $store.settings.floatingBallCallDetect)
                 StyledToggleRow(icon: "waveform.path.ecg", color: .orange, title: "声级计", subtitle: "录音时随音量呼吸波动", isOn: $store.settings.floatingBallShowLevelMeter)
                 StyledToggleRow(icon: "lock.display", color: .indigo, title: "在锁定屏幕显示", isOn: $store.settings.floatingBallShowOnLockScreen)
                 StyledToggleRow(icon: "eye.slash", color: .gray, title: "截屏时隐藏", isOn: $store.settings.floatingBallHideInScreenshot)

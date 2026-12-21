@@ -48,8 +48,9 @@ final class GlobalHUDController: ObservableObject {
             window.isOpaque = false
             window.isHidden = false
 
-            let rootVC = UIHostingController(rootView: GlobalHUDBallView())
+            let rootVC = UIHostingController(rootView: GlobalHUDBallView(ballSize: ballSize))
             rootVC.view.backgroundColor = .clear
+            rootVC.view.frame = CGRect(origin: .zero, size: winFrame.size)
             window.rootViewController = rootVC
 
             // 允许拖拽整个悬浮球窗口
@@ -58,30 +59,15 @@ final class GlobalHUDController: ObservableObject {
 
             window.isHidden = false
             window.makeKeyAndVisible()
-            window.layer.layoutIfNeeded()
+            window.layoutIfNeeded()
 
             // 加载 SpringBoardServices 并注册跨 App 全局窗口 contextID
             let sbsPath = "/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices"
             _ = dlopen(sbsPath, RTLD_LAZY)
 
-            var ctxID: UInt32 = 0
-            let ctxSel = NSSelectorFromString("_contextId")
-            let altCtxSel = NSSelectorFromString("contextId")
-            if window.layer.responds(to: altCtxSel), let m = class_getInstanceMethod(type(of: window.layer), altCtxSel) {
-                typealias CtxFn = @convention(c) (AnyObject, Selector) -> UInt32
-                ctxID = unsafeBitCast(method_getImplementation(m), to: CtxFn.self)(window.layer, altCtxSel)
-            } else if window.layer.responds(to: ctxSel), let m = class_getInstanceMethod(type(of: window.layer), ctxSel) {
-                typealias CtxFn = @convention(c) (AnyObject, Selector) -> UInt32
-                ctxID = unsafeBitCast(method_getImplementation(m), to: CtxFn.self)(window.layer, ctxSel)
-            }
-
-            if ctxID == 0 {
-                // 延迟一帧再取一次 contextID（CA 首次 commit 后才生成）
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                    self.registerIfNeeded(window: window)
-                }
-            } else {
-                self.register(contextID: ctxID, level: 10000.0)
+            // 延迟一帧等待 CoreAnimation commit 生成 CAContext
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                self.registerIfNeeded(window: window)
             }
 
             self.hudWindow = window
@@ -89,22 +75,53 @@ final class GlobalHUDController: ObservableObject {
         }
     }
 
-    private func registerIfNeeded(window: UIWindow) {
-        let altCtxSel = NSSelectorFromString("contextId")
+    private func extractContextID(from window: UIWindow) -> UInt32 {
+        // 第 1 路：UIWindow._contextId（TrollSpeed iOS 16 标准写法）
+        let winCtxSel = NSSelectorFromString("_contextId")
+        if window.responds(to: winCtxSel), let m = class_getInstanceMethod(type(of: window), winCtxSel) {
+            typealias CtxFn = @convention(c) (AnyObject, Selector) -> UInt32
+            let cid = unsafeBitCast(method_getImplementation(m), to: CtxFn.self)(window, winCtxSel)
+            DiagnosticLog.shared.add("GlobalHUD: UIWindow._contextId = \(cid)")
+            if cid != 0 { return cid }
+        }
+
+        // 第 2 路：UIWindow._contextBinder 或 _layer.contextId
+        if let ctxObj = window.layer.value(forKey: "context") as? NSObject,
+           let cid = ctxObj.value(forKey: "contextId") as? UInt32, cid != 0 {
+            DiagnosticLog.shared.add("GlobalHUD: layer.context.contextId = \(cid)")
+            return cid
+        }
+
+        // 第 3 路：CALayer._contextId / contextId
         let ctxSel = NSSelectorFromString("_contextId")
-        var ctxID: UInt32 = 0
+        let altCtxSel = NSSelectorFromString("contextId")
         if window.layer.responds(to: altCtxSel), let m = class_getInstanceMethod(type(of: window.layer), altCtxSel) {
             typealias CtxFn = @convention(c) (AnyObject, Selector) -> UInt32
-            ctxID = unsafeBitCast(method_getImplementation(m), to: CtxFn.self)(window.layer, altCtxSel)
-        } else if window.layer.responds(to: ctxSel), let m = class_getInstanceMethod(type(of: window.layer), ctxSel) {
-            typealias CtxFn = @convention(c) (AnyObject, Selector) -> UInt32
-            ctxID = unsafeBitCast(method_getImplementation(m), to: CtxFn.self)(window.layer, ctxSel)
+            let cid = unsafeBitCast(method_getImplementation(m), to: CtxFn.self)(window.layer, altCtxSel)
+            if cid != 0 { return cid }
         }
+        if window.layer.responds(to: ctxSel), let m = class_getInstanceMethod(type(of: window.layer), ctxSel) {
+            typealias CtxFn = @convention(c) (AnyObject, Selector) -> UInt32
+            let cid = unsafeBitCast(method_getImplementation(m), to: CtxFn.self)(window.layer, ctxSel)
+            if cid != 0 { return cid }
+        }
+
+        // 第 4 路：KVC _contextId
+        if let cid = (window.value(forKey: "_contextId") as? NSNumber)?.uint32Value, cid != 0 {
+            DiagnosticLog.shared.add("GlobalHUD: KVC _contextId = \(cid)")
+            return cid
+        }
+
+        return 0
+    }
+
+    private func registerIfNeeded(window: UIWindow) {
+        let ctxID = extractContextID(from: window)
         if ctxID != 0 {
             register(contextID: ctxID, level: 10000.0)
         } else {
             lastStatus = "未获取到 CAContextID"
-            DiagnosticLog.shared.add("GlobalHUD: 未获取到 contextId")
+            DiagnosticLog.shared.add("GlobalHUD: 四路均未获取到 contextId")
         }
     }
 
@@ -178,6 +195,7 @@ private final class GlobalHUDPassthroughWindow: UIWindow {
 }
 
 private struct GlobalHUDBallView: View {
+    let ballSize: CGFloat
     @ObservedObject var store = RecordingStore.shared
     @ObservedObject var audio = AudioService.shared
 
@@ -196,7 +214,7 @@ private struct GlobalHUDBallView: View {
 
             VStack(spacing: 1) {
                 Image(systemName: audio.isRecording ? "stop.fill" : "mic.fill")
-                    .font(.system(size: 16, weight: .bold))
+                    .font(.system(size: ballSize * 0.34, weight: .bold))
                     .foregroundColor(.white)
                 if audio.isRecording {
                     Text(shortClock(audio.currentRecordDuration))
@@ -205,6 +223,7 @@ private struct GlobalHUDBallView: View {
                 }
             }
         }
+        .frame(width: ballSize, height: ballSize)
         .contentShape(Circle())
         .onTapGesture {
             if store.settings.hapticFeedback {

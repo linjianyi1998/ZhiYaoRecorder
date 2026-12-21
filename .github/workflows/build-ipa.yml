@@ -50,35 +50,35 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v3.0.0_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v3.0.1_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           if [ -f "Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget" ]; then
             ldid -SZhiYaoWidget/ZhiYaoWidget.entitlements Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget
           fi
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v3.0.0_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v3.0.0_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v3.0.1_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v3.0.1_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v3.0.0_TrollStore
-          path: ZhiYaoRecorder_v3.0.0_TrollStore.ipa
+          name: ZhiYaoRecorder_v3.0.1_TrollStore
+          path: ZhiYaoRecorder_v3.0.1_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.0
-          name: 知遥录音 v3.0.0 (跨 App 全局系统悬浮球里程碑版)
+          tag_name: v3.0.1
+          name: 知遥录音 v3.0.1 (修复全局悬浮球 contextId 获取与尺寸)
           body: |
-            ## 知遥录音 v3.0.0 · 跨 App 全局系统悬浮球
+            ## 知遥录音 v3.0.1
 
-            - **新增 `GlobalHUDController`**（参考开源 `TrollSpeed` 与 `TRApp` 同款机制：`SBSAccessibilityWindowHostingController` + `registerWindowWithContextID:atLevel:`）
-            - 通话接通（来电 / 去电 / Telegram CallKit）时自动弹出全局悬浮球并自动开始录音；挂断自动保存并收起；点击悬浮球可手动停止
-            - 「设置 → 悬浮球」新增 **「立即开启全局悬浮球测试」** 与实时宿主 `contextID` 状态展示，可切回桌面/电话/微信/TG 直接查看效果
+            - 修复 `GlobalHUDController` 未获取到 `contextId` 的问题：改为四路兼容提取（`UIWindow._contextId` / `layer.context.contextId` / `CALayer._contextId` / KVC）并记录日志
+            - 修复悬浮球被压缩成小圆点的问题，明确固定 `frame(width: ballSize, height: ballSize)`
+            - 修复 iOS 16.4 上缺失的 `phone.badge.waveform` 图标，替换为 `phone.arrow.up.right.fill`
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v3.0.0_TrollStore.ipa
+          files: ZhiYaoRecorder_v3.0.1_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

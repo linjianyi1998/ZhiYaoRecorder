@@ -205,8 +205,9 @@ final class RecordingStore: ObservableObject {
                 let created = vals?.creationDate ?? vals?.contentModificationDate ?? Date()
 
                 // 解析同目录元数据
-                let meta = Self.parseFolderMetadata(folderURL: parentURL, logSample: !loggedSampleFolder)
-                if !loggedSampleFolder && parentURL.standardizedFileURL.path != stdRoot {
+                let isSubdir = parentURL.standardizedFileURL.path != stdRoot
+                let meta = Self.parseFolderMetadata(folderURL: parentURL, logSample: isSubdir && !loggedSampleFolder)
+                if !loggedSampleFolder && isSubdir {
                     loggedSampleFolder = true
                 }
 
