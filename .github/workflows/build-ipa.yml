@@ -50,34 +50,32 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v2.0.0_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v2.1.0_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v2.0.0_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v2.0.0_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v2.1.0_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v2.1.0_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v2.0.0_TrollStore
-          path: ZhiYaoRecorder_v2.0.0_TrollStore.ipa
+          name: ZhiYaoRecorder_v2.1.0_TrollStore
+          path: ZhiYaoRecorder_v2.1.0_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.0.0
-          name: 知遥录音 v2.0.0 (TrollStore 免签通话增强版)
+          tag_name: v2.1.0
+          name: 知遥录音 v2.1.0 (共享 TRApp 录音目录)
           body: |
-            ## 知遥录音 v2.0.0 · TrollStore 通话录音增强版
+            ## 知遥录音 v2.1.0 · 共享 TRApp 本地录音目录
 
-            参考 TRApp 4.8.2 架构完成以下核心升级：
-            - 补齐 `CanTapTelephony`、`SystemWideTap`、`app-tap`、`CanRecordWithoutSessionActivation`、`startrecordinginthebackground.allow`、`callservicesd`、`accessibility-window-hosting` 等 TrollStore 私有 entitlements
-            - 新增 `CallMonitorService`（CallKit `CXCallObserver` + 动态加载 `TelephonyUtilities` / `TUCallCenter` 监听来去电状态与号码，自动触发录停）
-            - 新增 `AudioQueueTapRecorder` 低层 PCM/WAV 采集引擎模块
-            - 全部功能免费开放，无内购、无订阅限制、无广告
+            - 新增文件读写 exceptions，直接读写 TRApp (TrollRecorder) 默认目录：`/var/mobile/Media/DCIM/TrollRecorder`（兼容 `/var/mobile/Media/TrollRecorder`）
+            - 启动时自动扫描并加载目录中已有的全部录音文件（`m4a/wav/caf/mp3/aac/flac/ogg`），不破坏原文件
+            - 「录音」右上角菜单与「本地存储」设置页新增手动「扫描 TRApp 历史录音」入口与当前路径显示
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v2.0.0_TrollStore.ipa
+          files: ZhiYaoRecorder_v2.1.0_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -279,10 +279,14 @@ struct LocalStorageSettingsView: View {
                     store.showToast("清理完成")
                 }
             }
-            Section("文件位置") {
-                Text("Documents/ZhiYaoRecordings（已开启“文件”App 共享，可直接导出）")
-                    .font(.footnote)
+            Section("文件位置（已兼容 TRApp 目录）") {
+                LabeledContent("当前保存路径", value: RecordingStore.isUsingSharedTRAppPath() ? "DCIM/TrollRecorder" : "App Documents")
+                Text(RecordingStore.recordingsDirectory().path)
+                    .font(.caption2)
                     .foregroundColor(.secondary)
+                Button("重新扫描 TRApp 历史录音") {
+                    store.scanExistingTRAppRecordings(silent: false)
+                }
             }
         }
         .navigationTitle("本地存储")

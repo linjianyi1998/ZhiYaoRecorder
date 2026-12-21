@@ -20,11 +20,16 @@ final class RecordingStore: ObservableObject {
     private let metadataURL: URL
     private let audio = AudioService.shared
 
+    static let trPrimaryDir = URL(fileURLWithPath: "/var/mobile/Media/DCIM/TrollRecorder", isDirectory: true)
+    static let trLegacyDir = URL(fileURLWithPath: "/var/mobile/Media/TrollRecorder", isDirectory: true)
+    private static let supportedAudioExtensions: Set<String> = ["m4a", "wav", "caf", "mp3", "aac", "flac", "ogg"]
+
     private init() {
         self.settings = AppSettings.load()
-        self.metadataURL = Self.recordingsDirectory().appendingPathComponent("recordings_meta.json")
         Self.ensureDirectories()
+        self.metadataURL = Self.recordingsDirectory().appendingPathComponent("zhiyao_recordings_meta.json")
         self.loadItems()
+        self.scanExistingTRAppRecordings(silent: true)
         self.purgeExpiredIfNeeded()
         if settings.enableWebDAVServer {
             WebDAVServer.shared.start(port: settings.webDAVPort)
@@ -66,10 +71,23 @@ final class RecordingStore: ObservableObject {
         }
     }
 
+    /// 优先使用 TRApp (TrollRecorder) 的真实保存路径 /var/mobile/Media/DCIM/TrollRecorder
+    /// 若当前环境无权限写入（如模拟器/未赋予 no-sandbox），自动回退到 Documents/ZhiYaoRecordings
     static func recordingsDirectory() -> URL {
-        let docs = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        let dir = docs.appendingPathComponent("ZhiYaoRecordings", isDirectory: true)
-        return dir
+        let fm = FileManager.default
+        if fm.fileExists(atPath: trPrimaryDir.path) && fm.isWritableFile(atPath: trPrimaryDir.path) {
+            return trPrimaryDir
+        }
+        do {
+            try fm.createDirectory(at: trPrimaryDir, withIntermediateDirectories: true)
+            if fm.isWritableFile(atPath: trPrimaryDir.path) {
+                return trPrimaryDir
+            }
+        } catch {
+            // 回退到沙盒目录
+        }
+        let docs = fm.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return docs.appendingPathComponent("ZhiYaoRecordings", isDirectory: true)
     }
 
     static func ensureDirectories() {
@@ -79,8 +97,105 @@ final class RecordingStore: ObservableObject {
         }
     }
 
+    static func isUsingSharedTRAppPath() -> Bool {
+        recordingsDirectory().path == trPrimaryDir.path
+    }
+
     func fileURL(for item: RecordingItem) -> URL {
-        Self.recordingsDirectory().appendingPathComponent(item.fileName)
+        if item.fileName.hasPrefix("/") {
+            return URL(fileURLWithPath: item.fileName)
+        }
+        return Self.recordingsDirectory().appendingPathComponent(item.fileName)
+    }
+
+    /// 扫描 TRApp 已有录音目录（/var/mobile/Media/DCIM/TrollRecorder 与 /var/mobile/Media/TrollRecorder）
+    /// 将未收录的历史录音文件自动加载进列表，不修改或破坏原文件。
+    @discardableResult
+    func scanExistingTRAppRecordings(silent: Bool = false) -> Int {
+        let fm = FileManager.default
+        let scanRoots = [Self.trPrimaryDir, Self.trLegacyDir, Self.recordingsDirectory()]
+        var existingPaths = Set(items.map { fileURL(for: $0).standardizedFileURL.path })
+        var addedCount = 0
+        var seenRoots = Set<String>()
+
+        for root in scanRoots {
+            let stdRoot = root.standardizedFileURL.path
+            guard !seenRoots.contains(stdRoot), fm.fileExists(atPath: stdRoot) else { continue }
+            seenRoots.insert(stdRoot)
+
+            guard let enumerator = fm.enumerator(
+                at: root,
+                includingPropertiesForKeys: [.isRegularFileKey, .fileSizeKey, .creationDateKey, .contentModificationDateKey],
+                options: [.skipsHiddenFiles]
+            ) else { continue }
+
+            for case let url as URL in enumerator {
+                let ext = url.pathExtension.lowercased()
+                guard Self.supportedAudioExtensions.contains(ext) else { continue }
+                let stdPath = url.standardizedFileURL.path
+                guard !existingPaths.contains(stdPath) else { continue }
+
+                let vals = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .creationDateKey, .contentModificationDateKey])
+                guard vals?.isRegularFile == true else { continue }
+
+                let fileSize = Int64(vals?.fileSize ?? 0)
+                let created = vals?.creationDate ?? vals?.contentModificationDate ?? Date()
+                let baseName = url.deletingPathExtension().lastPathComponent
+                let inferredSource = Self.inferSource(from: baseName)
+                let duration = (try? AVAudioPlayer(contentsOf: url).duration) ?? 0
+                let samples = AudioService.makeGentlePlaceholder(count: 64, seed: abs(baseName.hashValue))
+
+                // 若在当前主目录则存相对路径，否则存绝对路径避免丢失
+                let storedName: String = {
+                    let mainRoot = Self.recordingsDirectory().standardizedFileURL.path + "/"
+                    if stdPath.hasPrefix(mainRoot) {
+                        return String(stdPath.dropFirst(mainRoot.count))
+                    }
+                    return stdPath
+                }()
+
+                let item = RecordingItem(
+                    title: baseName,
+                    contactDetail: inferredSource.displayName,
+                    source: inferredSource,
+                    createdAt: created,
+                    duration: duration,
+                    format: ext,
+                    fileName: storedName,
+                    samples: samples,
+                    transcript: "",
+                    locationName: "",
+                    notes: stdPath.contains("TrollRecorder") ? "来自 TRApp 目录" : "",
+                    fileSizeBytes: fileSize
+                )
+                items.append(item)
+                existingPaths.insert(stdPath)
+                addedCount += 1
+            }
+        }
+
+        if addedCount > 0 {
+            items.sort { $0.createdAt > $1.createdAt }
+            saveItems()
+        }
+        if !silent {
+            showToast(addedCount > 0 ? "已扫描并加载 \(addedCount) 条录音" : "未发现新的录音文件")
+        }
+        return addedCount
+    }
+
+    private static func inferSource(from name: String) -> RecordingSource {
+        let lower = name.lowercased()
+        if lower.contains("wechat") || lower.contains("weixin") || lower.contains("wx") || lower.contains("微信") {
+            return .wechat
+        }
+        if lower.contains("incoming") || lower.contains("in_") || lower.contains("来电") {
+            return .incoming
+        }
+        if lower.contains("outgoing") || lower.contains("out_") || lower.contains("去电") {
+            return .outgoing
+        }
+        return .memo
     }
 
     var activeItems: [RecordingItem] {

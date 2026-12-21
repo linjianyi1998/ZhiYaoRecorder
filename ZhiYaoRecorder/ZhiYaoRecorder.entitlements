@@ -56,6 +56,25 @@
 		<string>identity</string>
 	</array>
 
+	<!-- 直接读写 TRApp (TrollRecorder) 本地录音目录 -->
+	<key>com.apple.security.exception.files.home-relative-path.read-write</key>
+	<array>
+		<string>/Media/DCIM/TrollRecorder/</string>
+		<string>/Media/TrollRecorder/</string>
+		<string>/Library/Mobile Documents/</string>
+	</array>
+	<key>com.apple.security.exception.files.absolute-path.read-write</key>
+	<array>
+		<string>/var/mobile/Media/DCIM/TrollRecorder/</string>
+		<string>/var/mobile/Media/TrollRecorder/</string>
+	</array>
+	<key>com.apple.security.exception.files.absolute-path.read-only</key>
+	<array>
+		<string>/var/mobile/Library/Preferences/</string>
+		<string>/var/mobile/Media/DCIM/TrollRecorder/</string>
+		<string>/var/mobile/Media/TrollRecorder/</string>
+	</array>
+
 	<!-- TCC 免弹窗授权 -->
 	<key>com.apple.private.tcc.allow</key>
 	<array>

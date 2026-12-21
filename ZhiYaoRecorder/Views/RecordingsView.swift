@@ -157,6 +157,12 @@ struct RecordingsView: View {
                         Divider()
 
                         Button {
+                            store.scanExistingTRAppRecordings(silent: false)
+                        } label: {
+                            Label("扫描 TRApp 历史录音", systemImage: "arrow.triangle.2.circlepath")
+                        }
+
+                        Button {
                             store.addDemoSamples()
                         } label: {
                             Label("添加演示条目预览波形", systemImage: "sparkles")
