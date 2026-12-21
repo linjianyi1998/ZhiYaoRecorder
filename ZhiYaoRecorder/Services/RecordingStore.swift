@@ -209,6 +209,11 @@ final class RecordingStore: ObservableObject {
 
                 let fileSize = Int64(vals?.fileSize ?? 0)
                 if fileSize < 1024 { continue }
+                // 自动清理之前测试失败留下的空壳 ZY_*/AQTEST_*.wav 文件
+                if (lowerName.hasPrefix("zy_") || lowerName.hasPrefix("aqtest_")) && ext == "wav" && fileSize < 8192 {
+                    try? fm.removeItem(at: url)
+                    continue
+                }
 
                 let parentURL = url.deletingLastPathComponent()
                 let parentName = parentURL.lastPathComponent

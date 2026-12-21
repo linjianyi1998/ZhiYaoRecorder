@@ -105,6 +105,8 @@ final class AudioQueueTapRecorder {
         }
 
         stop()
+        // 启动失败时自动清理空壳 WAV 文件，避免列表出现 0 秒废条目
+        try? FileManager.default.removeItem(at: outputURL)
         return false
     }
 

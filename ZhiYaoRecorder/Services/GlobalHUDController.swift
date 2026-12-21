@@ -49,8 +49,21 @@ final class GlobalHUDController: ObservableObject {
         }
     }
 
-    private func createAndRegisterWindow(initiallyHidden: Bool) {
-        let screen = UIScreen.main.bounds
+    private func createAndRegisterWindow(initiallyHidden: Bool, attempt: Int = 1) {
+        let allScenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = allScenes.first(where: { $0.activationState == .foregroundActive }) ?? allScenes.first else {
+            if attempt < 6 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
+                    self.createAndRegisterWindow(initiallyHidden: initiallyHidden, attempt: attempt + 1)
+                }
+            } else {
+                lastStatus = "等待前台 WindowScene"
+                DiagnosticLog.shared.add("GlobalHUD: 未找到有效 UIWindowScene")
+            }
+            return
+        }
+
+        let screen = scene.screen.bounds
         let ballSize: CGFloat = CGFloat(max(44, min(78, RecordingStore.shared.settings.floatingBallSize)))
         let winFrame = CGRect(
             x: screen.width - ballSize - 10,
@@ -59,12 +72,7 @@ final class GlobalHUDController: ObservableObject {
             height: ballSize
         )
 
-        let window: UIWindow
-        if let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
-            window = GlobalHUDPassthroughWindow(windowScene: scene)
-        } else {
-            window = GlobalHUDPassthroughWindow(frame: winFrame)
-        }
+        let window = GlobalHUDPassthroughWindow(windowScene: scene)
         window.frame = winFrame
         window.windowLevel = UIWindow.Level(rawValue: hudLevel)
         window.backgroundColor = .clear
