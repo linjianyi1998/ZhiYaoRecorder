@@ -1,9 +1,11 @@
 import Foundation
 import AudioToolbox
+import AVFoundation
 
-/// 参考 TRCallRecorder / TRRealtimeRecorder 的 AudioQueue 低层采集引擎：
-/// 在具备 TrollStore `CanRecordWithoutSessionActivation` / `CanTapTelephony` 权限时，
-/// 可尝试不抢占 AVAudioSession 直接采集输入 PCM/WAV 流并实时输出电平波形。
+/// 参考 TRCallRecorder / TRRealtimeRecorder 的 AudioQueue + ATAudioTap 低层采集引擎：
+/// 在具备 TrollStore `CanTapTelephony` / `SystemWideTap` / `CanRecordWithoutSessionActivation` 权限时，
+/// 优先尝试标准 AudioQueueNewInput；若通话中被 mediaserverd 拒绝（561017449 = '!pri'），
+/// 自动探测并使用运行时私有类 ATAudioTapDescription / ATAudioTap。
 final class AudioQueueTapRecorder {
     static let shared = AudioQueueTapRecorder()
 
@@ -16,6 +18,7 @@ final class AudioQueueTapRecorder {
     private var samples: [Float] = []
     private var sampleRate: Double = 44100.0
     private var onLevel: ((Float, TimeInterval) -> Void)?
+    private var activeTapObject: AnyObject?
 
     private init() {}
 
@@ -80,13 +83,76 @@ final class AudioQueueTapRecorder {
         self.audioFile = fid
         self.startTime = Date()
         let startStatus = AudioQueueStart(q, nil)
-        guard startStatus == noErr else {
-            DiagnosticLog.shared.add("AQ 错误: AudioQueueStart status=\(startStatus)")
-            stop()
-            return false
+        if startStatus == noErr {
+            self.isRunning = true
+            DiagnosticLog.shared.add("AQ 标准启动成功")
+            return true
         }
-        self.isRunning = true
-        return true
+
+        DiagnosticLog.shared.add("AQ 错误: AudioQueueStart status=\(startStatus)")
+
+        // 若通话中返回 561017449 ('!pri')，尝试动态探测 ATAudioTapDescription / ATAudioTap
+        if startStatus == 561017449 {
+            probeAndLogATAudioTap(sampleRate: sampleRate, queue: q)
+            let retryStatus = AudioQueueStart(q, nil)
+            if retryStatus == noErr {
+                self.isRunning = true
+                DiagnosticLog.shared.add("AQ 附加 Tap 后重试启动成功")
+                return true
+            } else {
+                DiagnosticLog.shared.add("AQ 附加 Tap 后重试仍失败 status=\(retryStatus)")
+            }
+        }
+
+        stop()
+        return false
+    }
+
+    private func probeAndLogATAudioTap(sampleRate: Double, queue: AudioQueueRef) {
+        let descCls = NSClassFromString("ATAudioTapDescription") as? NSObject.Type
+        let tapCls = NSClassFromString("ATAudioTap") as? NSObject.Type
+        DiagnosticLog.shared.add("ATAudioTap 探测: descCls=\(descCls != nil), tapCls=\(tapCls != nil)")
+
+        guard let dCls = descCls, let tCls = tapCls else { return }
+        let avFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)
+
+        // 尝试 initTapInternalWithFormat:PIDs: (SystemWide / Telephony)
+        var descObj: NSObject?
+        let initTapSel = NSSelectorFromString("initTapInternalWithFormat:PIDs:")
+        if let avFormat = avFormat, dCls.instancesRespond(to: initTapSel) {
+            let raw = dCls.init()
+            if let m = class_getInstanceMethod(dCls, initTapSel) {
+                typealias InitFn = @convention(c) (AnyObject, Selector, AVAudioFormat, NSArray?) -> Unmanaged<NSObject>?
+                let impl = unsafeBitCast(method_getImplementation(m), to: InitFn.self)
+                // 空数组/nil 表示系统级 Tap 探测
+                descObj = impl(raw, initTapSel, avFormat, [] as NSArray)?.takeRetainedValue()
+                DiagnosticLog.shared.add("ATAudioTapDescription 创建: \(descObj != nil)")
+            }
+        }
+
+        guard let desc = descObj else { return }
+        let tapInitSel = NSSelectorFromString("initWithTapDescription:")
+        if tCls.instancesRespond(to: tapInitSel), let m = class_getInstanceMethod(tCls, tapInitSel) {
+            let rawTap = tCls.init()
+            typealias TapInitFn = @convention(c) (AnyObject, Selector, NSObject) -> Unmanaged<NSObject>?
+            let impl = unsafeBitCast(method_getImplementation(m), to: TapInitFn.self)
+            if let tap = impl(rawTap, tapInitSel, desc)?.takeRetainedValue() {
+                self.activeTapObject = tap
+                DiagnosticLog.shared.add("ATAudioTap 对象创建成功: \(type(of: tap))")
+                // 尝试常见的 AudioQueue Tap 属性 FourCharCode ('qtap' / 'tapd' / 'taps')
+                let candidates: [(String, UInt32)] = [
+                    ("qtap", 0x71746170),
+                    ("tapd", 0x74617064),
+                    ("taps", 0x74617073)
+                ]
+                var tapPtr = Unmanaged.passUnretained(tap).toOpaque()
+                for (label, propID) in candidates {
+                    let s = AudioQueueSetProperty(queue, propID, &tapPtr, UInt32(MemoryLayout<UnsafeMutableRawPointer>.size))
+                    DiagnosticLog.shared.add("AQ SetProperty(\(label)) status=\(s)")
+                    if s == noErr { break }
+                }
+            }
+        }
     }
 
     func stop() -> (duration: TimeInterval, samples: [Float]) {
@@ -99,6 +165,7 @@ final class AudioQueueTapRecorder {
             AudioQueueDispose(q, true)
         }
         queue = nil
+        activeTapObject = nil
         if let fid = audioFile {
             AudioFileClose(fid)
         }
@@ -118,7 +185,6 @@ final class AudioQueueTapRecorder {
             currentPacket += Int64(packets)
         }
 
-        // 计算简明归一化电平
         let count = Int(inBuffer.pointee.mAudioDataByteSize) / 2
         if count > 0 {
             let ptr = inBuffer.pointee.mAudioData.assumingMemoryBound(to: Int16.self)
