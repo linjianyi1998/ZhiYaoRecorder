@@ -43,6 +43,9 @@ final class RecordingStore: ObservableObject {
             }
             self.setupCallMonitor()
             self.setupDarwinBridge()
+            if self.settings.floatingBallCallDetect && self.settings.appAllowFloatingBall {
+                GlobalHUDController.shared.prepareHiddenIfNeeded()
+            }
             if self.settings.checkUpdatesOnLaunch {
                 self.checkForUpdates(silent: true)
             }
@@ -87,6 +90,13 @@ final class RecordingStore: ObservableObject {
 
     private func setupCallMonitor() {
         let monitor = CallMonitorService.shared
+        monitor.onCallDialing = { [weak self] source, _ in
+            guard let self = self else { return }
+            guard self.settings.serviceEnabled else { return }
+            if self.settings.floatingBallCallDetect && self.settings.appAllowFloatingBall {
+                GlobalHUDController.shared.show()
+            }
+        }
         monitor.onCallConnected = { [weak self] source, label in
             guard let self = self else { return }
             guard self.settings.serviceEnabled else { return }
@@ -538,6 +548,7 @@ final class RecordingStore: ObservableObject {
             showToast("服务已停止，请在设置右上角重新开启")
             return
         }
+        BackgroundKeepAliveService.shared.stop()
         self.activeCallRecordingSource = source
         self.activeCallRecordingTitle = title
         let formatter = DateFormatter()

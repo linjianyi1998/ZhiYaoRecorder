@@ -13,66 +13,79 @@ final class GlobalHUDController: ObservableObject {
     @Published var isShowing: Bool = false
     @Published var lastStatus: String = "未启动"
 
+    private let hudLevel: CGFloat = 1000000.0
     private var hudWindow: UIWindow?
     private var registeredContextID: UInt32 = 0
     private var hostController: NSObject?
 
     private init() {}
 
+    /// 在前台预热并注册 contextID（平时隐藏），确保后台打 10086/微信/TG 时可瞬间显示悬浮球
+    func prepareHiddenIfNeeded() {
+        DispatchQueue.main.async {
+            if self.hudWindow != nil { return }
+            self.createAndRegisterWindow(initiallyHidden: true)
+        }
+    }
+
     func show() {
         DispatchQueue.main.async {
-            if self.hudWindow != nil {
-                self.hudWindow?.isHidden = false
+            if let w = self.hudWindow {
+                w.alpha = 1.0
+                w.isHidden = false
                 self.isShowing = true
+                if self.registeredContextID == 0 {
+                    self.registerIfNeeded(window: w)
+                }
                 return
             }
-
-            let screen = UIScreen.main.bounds
-            let ballSize: CGFloat = CGFloat(max(44, min(78, RecordingStore.shared.settings.floatingBallSize)))
-            let winFrame = CGRect(
-                x: screen.width - ballSize - 14,
-                y: screen.height * 0.42,
-                width: ballSize,
-                height: ballSize
-            )
-
-            let window: UIWindow
-            if let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
-                window = GlobalHUDPassthroughWindow(windowScene: scene)
-            } else {
-                window = GlobalHUDPassthroughWindow(frame: winFrame)
-            }
-            window.frame = winFrame
-            window.windowLevel = UIWindow.Level(rawValue: 10000.0)
-            window.backgroundColor = .clear
-            window.isOpaque = false
-            window.isHidden = false
-
-            let rootVC = UIHostingController(rootView: GlobalHUDBallView(ballSize: ballSize))
-            rootVC.view.backgroundColor = .clear
-            rootVC.view.frame = CGRect(origin: .zero, size: winFrame.size)
-            window.rootViewController = rootVC
-
-            // 允许拖拽整个悬浮球窗口
-            let pan = UIPanGestureRecognizer(target: self, action: #selector(self.handlePan(_:)))
-            window.addGestureRecognizer(pan)
-
-            window.isHidden = false
-            window.makeKeyAndVisible()
-            window.layoutIfNeeded()
-
-            // 加载 SpringBoardServices 并注册跨 App 全局窗口 contextID
-            let sbsPath = "/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices"
-            _ = dlopen(sbsPath, RTLD_LAZY)
-
-            // 延迟一帧等待 CoreAnimation commit 生成 CAContext
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                self.registerIfNeeded(window: window)
-            }
-
-            self.hudWindow = window
-            self.isShowing = true
+            self.createAndRegisterWindow(initiallyHidden: false)
         }
+    }
+
+    private func createAndRegisterWindow(initiallyHidden: Bool) {
+        let screen = UIScreen.main.bounds
+        let ballSize: CGFloat = CGFloat(max(44, min(78, RecordingStore.shared.settings.floatingBallSize)))
+        let winFrame = CGRect(
+            x: screen.width - ballSize - 10,
+            y: screen.height * 0.65,
+            width: ballSize,
+            height: ballSize
+        )
+
+        let window: UIWindow
+        if let scene = UIApplication.shared.connectedScenes.first(where: { $0.activationState == .foregroundActive }) as? UIWindowScene {
+            window = GlobalHUDPassthroughWindow(windowScene: scene)
+        } else {
+            window = GlobalHUDPassthroughWindow(frame: winFrame)
+        }
+        window.frame = winFrame
+        window.windowLevel = UIWindow.Level(rawValue: hudLevel)
+        window.backgroundColor = .clear
+        window.isOpaque = false
+        window.alpha = initiallyHidden ? 0.0 : 1.0
+        window.isHidden = false
+
+        let rootVC = UIHostingController(rootView: GlobalHUDBallView(ballSize: ballSize))
+        rootVC.view.backgroundColor = .clear
+        rootVC.view.frame = CGRect(origin: .zero, size: winFrame.size)
+        window.rootViewController = rootVC
+
+        let pan = UIPanGestureRecognizer(target: self, action: #selector(self.handlePan(_:)))
+        window.addGestureRecognizer(pan)
+
+        window.makeKeyAndVisible()
+        window.layoutIfNeeded()
+
+        let sbsPath = "/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices"
+        _ = dlopen(sbsPath, RTLD_LAZY)
+
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            self.registerIfNeeded(window: window)
+        }
+
+        self.hudWindow = window
+        self.isShowing = !initiallyHidden
     }
 
     private func extractContextID(from window: UIWindow) -> UInt32 {
@@ -118,7 +131,7 @@ final class GlobalHUDController: ObservableObject {
     private func registerIfNeeded(window: UIWindow) {
         let ctxID = extractContextID(from: window)
         if ctxID != 0 {
-            register(contextID: ctxID, level: 10000.0)
+            register(contextID: ctxID, level: hudLevel)
         } else {
             lastStatus = "未获取到 CAContextID"
             DiagnosticLog.shared.add("GlobalHUD: 四路均未获取到 contextId")
@@ -162,19 +175,10 @@ final class GlobalHUDController: ObservableObject {
 
     func hide() {
         DispatchQueue.main.async {
-            if let obj = self.hostController, self.registeredContextID != 0 {
-                let unregSel = NSSelectorFromString("unregisterWindowWithContextID:")
-                if obj.responds(to: unregSel), let method = class_getInstanceMethod(type(of: obj), unregSel) {
-                    typealias UnregFn = @convention(c) (AnyObject, Selector, UInt32) -> Void
-                    unsafeBitCast(method_getImplementation(method), to: UnregFn.self)(obj, unregSel, self.registeredContextID)
-                }
-            }
-            self.registeredContextID = 0
-            self.hudWindow?.isHidden = true
-            self.hudWindow?.rootViewController = nil
-            self.hudWindow = nil
+            // 保留已注册的全局 contextID，仅透明隐藏，下次通话零延迟瞬间弹出
+            self.hudWindow?.alpha = 0.0
             self.isShowing = false
-            self.lastStatus = "已隐藏"
+            self.lastStatus = self.registeredContextID != 0 ? "已就绪隐藏 (ctx:\(self.registeredContextID))" : "已隐藏"
         }
     }
 

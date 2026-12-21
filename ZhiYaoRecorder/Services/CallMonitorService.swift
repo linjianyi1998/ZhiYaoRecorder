@@ -13,6 +13,7 @@ final class CallMonitorService: NSObject, ObservableObject {
     @Published var currentDirection: RecordingSource = .incoming
     @Published var statusDescription: String = "监听待命中"
 
+    var onCallDialing: ((RecordingSource, String) -> Void)?
     var onCallConnected: ((RecordingSource, String) -> Void)?
     var onCallEnded: ((RecordingSource, String) -> Void)?
 
@@ -101,27 +102,31 @@ extension CallMonitorService: CXCallObserverDelegate {
     func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) {
         let dir: RecordingSource = call.isOutgoing ? .outgoing : .incoming
         currentDirection = dir
+        let label = currentNumber.isEmpty ? dir.displayName : currentNumber
+        DiagnosticLog.shared.add("CallKit 状态: out=\(call.isOutgoing) conn=\(call.hasConnected) end=\(call.hasEnded) num=\(label)")
 
         if call.hasConnected && !call.hasEnded {
             if !activeCallUUIDs.contains(call.uuid) {
                 activeCallUUIDs.insert(call.uuid)
                 isInCall = true
                 statusDescription = "通话已接通"
-                let label = currentNumber.isEmpty ? dir.displayName : currentNumber
                 onCallConnected?(dir, label)
             }
         } else if call.hasEnded {
             if activeCallUUIDs.remove(call.uuid) != nil {
                 isInCall = !activeCallUUIDs.isEmpty
                 statusDescription = isInCall ? "通话进行中" : "监听待命中"
-                let label = currentNumber.isEmpty ? dir.displayName : currentNumber
                 onCallEnded?(dir, label)
                 if !isInCall {
                     currentNumber = ""
                 }
+            } else {
+                // 即使未接通就挂断，也通知收起悬浮球
+                onCallEnded?(dir, label)
             }
         } else if !call.hasConnected && !call.hasEnded {
             statusDescription = call.isOutgoing ? "正在拨出..." : "来电响铃中..."
+            onCallDialing?(dir, label)
         }
     }
 }

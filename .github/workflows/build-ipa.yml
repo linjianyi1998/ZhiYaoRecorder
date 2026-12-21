@@ -50,35 +50,36 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v3.0.1_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v3.1.0_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           if [ -f "Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget" ]; then
             ldid -SZhiYaoWidget/ZhiYaoWidget.entitlements Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget
           fi
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v3.0.1_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v3.0.1_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v3.1.0_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v3.1.0_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v3.0.1_TrollStore
-          path: ZhiYaoRecorder_v3.0.1_TrollStore.ipa
+          name: ZhiYaoRecorder_v3.1.0_TrollStore
+          path: ZhiYaoRecorder_v3.1.0_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.1
-          name: 知遥录音 v3.0.1 (修复全局悬浮球 contextId 获取与尺寸)
+          tag_name: v3.1.0
+          name: 知遥录音 v3.1.0 (预注册全局悬浮窗 + 拨号即弹 + level 1000000)
           body: |
-            ## 知遥录音 v3.0.1
+            ## 知遥录音 v3.1.0
 
-            - 修复 `GlobalHUDController` 未获取到 `contextId` 的问题：改为四路兼容提取（`UIWindow._contextId` / `layer.context.contextId` / `CALayer._contextId` / KVC）并记录日志
-            - 修复悬浮球被压缩成小圆点的问题，明确固定 `frame(width: ballSize, height: ballSize)`
-            - 修复 iOS 16.4 上缺失的 `phone.badge.waveform` 图标，替换为 `phone.arrow.up.right.fill`
+            - **前台预注册全局悬浮窗**：App 启动即预创建并注册 `contextID`（平时透明隐藏，挂断不销毁），后台拨号时零延迟瞬间显现
+            - **提升层级至 `level = 1000000`**：确保悬浮球压过系统电话 `InCallService` 界面
+            - **拨号/响铃即弹悬浮球**：`CallMonitorService` 新增 `onCallDialing` 回调与全阶段 `CallKit` 状态诊断日志
+            - **防止会话冲突**：`startNewRecording` 开始前自动停止 `BackgroundKeepAliveService` 静音播放器
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v3.0.1_TrollStore.ipa
+          files: ZhiYaoRecorder_v3.1.0_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
