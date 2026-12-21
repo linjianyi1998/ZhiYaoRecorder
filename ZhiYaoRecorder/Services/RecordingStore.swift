@@ -827,29 +827,65 @@ final class RecordingStore: ObservableObject {
         showToast("已恢复默认设置")
     }
 
-    /// 真实检查 GitHub Releases 最新版本
+    /// 真实检查 GitHub Releases 最新版本（支持 /releases/latest 与 /releases 列表双兜底）
     func checkForUpdates(silent: Bool = false) {
-        guard let url = URL(string: "https://api.github.com/repos/linjianyi1998/ZhiYaoRecorder/releases/latest") else { return }
-        var req = URLRequest(url: url, timeoutInterval: 8)
-        req.setValue("ZhiYaoRecorder", forHTTPHeaderField: "User-Agent")
-        URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
+        let primaryURL = URL(string: "https://api.github.com/repos/linjianyi1998/ZhiYaoRecorder/releases/latest")!
+        let fallbackURL = URL(string: "https://api.github.com/repos/linjianyi1998/ZhiYaoRecorder/releases?per_page=1")!
+        fetchLatestRelease(from: primaryURL, fallback: fallbackURL, silent: silent)
+    }
+
+    private func fetchLatestRelease(from url: URL, fallback: URL?, silent: Bool) {
+        var req = URLRequest(url: url, timeoutInterval: 10)
+        req.setValue("ZhiYaoRecorder/2.9.0", forHTTPHeaderField: "User-Agent")
+        req.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
+        URLSession.shared.dataTask(with: req) { [weak self] data, resp, err in
             DispatchQueue.main.async {
                 guard let self = self else { return }
+                let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
                 if let err = err {
-                    if !silent { self.showToast("检查更新失败: \(err.localizedDescription)") }
+                    if let fb = fallback {
+                        self.fetchLatestRelease(from: fb, fallback: nil, silent: silent)
+                        return
+                    }
+                    let msg = "检查更新失败: \(err.localizedDescription)"
+                    DiagnosticLog.shared.add(msg)
+                    if !silent { self.showToast(msg) }
                     return
                 }
-                guard let data = data,
-                      let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                      let tag = obj["tag_name"] as? String else {
-                    if !silent { self.showToast("未获取到版本信息") }
+                guard let data = data, status == 200 else {
+                    if let fb = fallback {
+                        self.fetchLatestRelease(from: fb, fallback: nil, silent: silent)
+                        return
+                    }
+                    let msg = "检查更新失败 (HTTP \(status))"
+                    DiagnosticLog.shared.add(msg)
+                    if !silent { self.showToast(msg) }
                     return
                 }
-                let latest = tag.replacingOccurrences(of: "v", with: "")
-                let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.8.0"
+
+                var tag: String?
+                if let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                    tag = obj["tag_name"] as? String
+                } else if let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]], let first = arr.first {
+                    tag = first["tag_name"] as? String
+                }
+
+                guard let rawTag = tag, !rawTag.isEmpty else {
+                    if let fb = fallback {
+                        self.fetchLatestRelease(from: fb, fallback: nil, silent: silent)
+                        return
+                    }
+                    let msg = "未解析到版本号 (HTTP \(status))"
+                    DiagnosticLog.shared.add(msg)
+                    if !silent { self.showToast(msg) }
+                    return
+                }
+
+                let latest = rawTag.replacingOccurrences(of: "v", with: "")
+                let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.9.0"
                 if latest != current && latest.compare(current, options: .numeric) == .orderedDescending {
-                    self.showToast("发现新版本 \(tag)，可前往 GitHub 下载")
-                    DiagnosticLog.shared.add("检测到新版本: \(tag)（当前 \(current)）")
+                    self.showToast("发现新版本 \(rawTag)，可前往 GitHub 下载")
+                    DiagnosticLog.shared.add("检测到新版本: \(rawTag)（当前 \(current)）")
                 } else if !silent {
                     self.showToast("当前已是最新版本 v\(current)")
                 }

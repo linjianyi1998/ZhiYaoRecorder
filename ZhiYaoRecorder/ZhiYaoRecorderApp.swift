@@ -27,7 +27,11 @@ struct ZhiYaoRecorderApp: App {
                         if store.settings.enableFaceID {
                             auth.isLocked = true
                         }
+                        if store.settings.autoRecord && store.settings.serviceEnabled && !audio.isRecording {
+                            BackgroundKeepAliveService.shared.start()
+                        }
                     case .active:
+                        BackgroundKeepAliveService.shared.stop()
                         if store.settings.enableFaceID && auth.isLocked {
                             auth.authenticate { ok, err in
                                 if !ok, let err = err {

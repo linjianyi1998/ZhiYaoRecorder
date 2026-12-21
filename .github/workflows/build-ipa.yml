@@ -50,34 +50,36 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v2.8.1_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v2.9.0_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           if [ -f "Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget" ]; then
             ldid -SZhiYaoWidget/ZhiYaoWidget.entitlements Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget
           fi
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v2.8.1_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v2.8.1_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v2.9.0_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v2.9.0_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v2.8.1_TrollStore
-          path: ZhiYaoRecorder_v2.8.1_TrollStore.ipa
+          name: ZhiYaoRecorder_v2.9.0_TrollStore
+          path: ZhiYaoRecorder_v2.9.0_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.8.1
-          name: 知遥录音 v2.8.1 (录音详情改为独立页面跳转)
+          tag_name: v2.9.0
+          name: 知遥录音 v2.9.0 (修复妙手回春/更新检查 + 后台保活 + 移除主界面遮挡悬浮球)
           body: |
-            ## 知遥录音 v2.8.1
+            ## 知遥录音 v2.9.0
 
-            - 点击任意录音卡片改为 `NavigationLink` **push 跳转独立详情页面**（支持左上角返回与侧滑返回，不再弹出 sheet 弹窗）
-            - 录音详情页同步接入统一渐变背景与居中标题，视觉与设置详情页保持一致
+            - **修复「妙手回春」**：改用 `FBSSystemService` + `SBSRelaunchAction` 原生私有 API 重启 SpringBoard（补齐 `com.apple.frontboard.shutdown` entitlement），告别「未找到 killall 二进制」
+            - **修复「立即检查更新」**：补齐 `Accept: application/vnd.github+json` 请求头、`/releases` 列表兜底与真实 HTTP 状态码提示
+            - **新增后台静音保活 (`BackgroundKeepAliveService`)**：开启自动录音后退到后台自动维持零音量混合通道，避免系统秒冻结 `CallMonitorService`
+            - **主界面去遮挡**：悬浮球默认不在「录音」主界面常驻显示；右上角新增清爽的一键开始/停止录音按钮
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v2.8.1_TrollStore.ipa
+          files: ZhiYaoRecorder_v2.9.0_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

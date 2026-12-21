@@ -182,8 +182,8 @@ struct AppSettings: Codable {
     var showNotificationDetail: Bool = true
     var openAppOnEnd: Bool = false
 
-    // 3. 悬浮球
-    var floatingBallAlwaysShow: Bool = true
+    // 3. 悬浮球（默认不在主界面常驻遮挡内容，仅按需开启或通话时提示）
+    var floatingBallAlwaysShow: Bool = false
     var floatingBallCallDetect: Bool = true
     var floatingBallLongPressAction: String = "打开实时字幕"
     var floatingBallSize: Double = 46.0

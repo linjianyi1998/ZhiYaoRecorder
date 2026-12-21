@@ -103,7 +103,20 @@ struct RecordingsView: View {
             .navigationBarTitleDisplayMode(.large)
             .toolbar {
                 ToolbarItem(placement: .navigationBarTrailing) {
-                    Menu {
+                    HStack(spacing: 12) {
+                        Button {
+                            if audio.isRecording {
+                                store.stopCurrentRecording()
+                            } else {
+                                store.startNewRecording(source: .memo)
+                            }
+                        } label: {
+                            Image(systemName: audio.isRecording ? "stop.circle.fill" : "mic.circle.fill")
+                                .font(.system(size: 21))
+                                .foregroundColor(audio.isRecording ? .red : Color.zyPrimary)
+                        }
+
+                        Menu {
                         Button {
                             if audio.isRecording {
                                 store.stopCurrentRecording()
@@ -171,6 +184,7 @@ struct RecordingsView: View {
                         Image(systemName: "line.3.horizontal.decrease.circle")
                             .font(.system(size: 20, weight: .regular))
                             .foregroundColor(Color.zyPrimary)
+                    }
                     }
                 }
             }
