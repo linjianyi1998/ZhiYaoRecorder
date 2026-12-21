@@ -29,16 +29,22 @@ final class RecordingStore: ObservableObject {
         Self.ensureDirectories()
         self.metadataURL = Self.recordingsDirectory().appendingPathComponent("zhiyao_recordings_meta.json")
         self.loadItems()
-        self.scanExistingTRAppRecordings(silent: true)
-        self.purgeExpiredIfNeeded()
-        if settings.enableWebDAVServer {
-            WebDAVServer.shared.start(port: settings.webDAVPort)
-        }
         if settings.enableFaceID {
             AuthService.shared.isLocked = true
         }
-        setupCallMonitor()
-        setupDarwinBridge()
+        // 首帧渲染后再异步扫描历史录音与启动监听，避免主线程卡死或启动崩溃
+        DispatchQueue.main.async { [weak self] in
+            guard let self = self else { return }
+            self.purgeExpiredIfNeeded()
+            if self.settings.enableWebDAVServer {
+                WebDAVServer.shared.start(port: self.settings.webDAVPort)
+            }
+            self.setupCallMonitor()
+            self.setupDarwinBridge()
+            DispatchQueue.global(qos: .utility).async {
+                self.scanExistingTRAppRecordings(silent: true)
+            }
+        }
     }
 
     private func setupDarwinBridge() {
@@ -145,8 +151,9 @@ final class RecordingStore: ObservableObject {
     func scanExistingTRAppRecordings(silent: Bool = false) -> Int {
         let fm = FileManager.default
         let scanRoots = [Self.trPrimaryDir, Self.trLegacyDir, Self.recordingsDirectory()]
-        var existingPaths = Set(items.map { fileURL(for: $0).standardizedFileURL.path })
-        var addedCount = 0
+        let snapshotItems = items
+        var existingPaths = Set(snapshotItems.map { fileURL(for: $0).standardizedFileURL.path })
+        var newItems: [RecordingItem] = []
         var seenRoots = Set<String>()
 
         for root in scanRoots {
@@ -173,7 +180,6 @@ final class RecordingStore: ObservableObject {
                 let created = vals?.creationDate ?? vals?.contentModificationDate ?? Date()
                 let baseName = url.deletingPathExtension().lastPathComponent
                 let inferredSource = Self.inferSource(from: baseName)
-                let duration = (try? AVAudioPlayer(contentsOf: url).duration) ?? 0
                 let samples = AudioService.makeGentlePlaceholder(count: 64, seed: abs(baseName.hashValue))
 
                 // 若在当前主目录则存相对路径，否则存绝对路径避免丢失
@@ -190,7 +196,7 @@ final class RecordingStore: ObservableObject {
                     contactDetail: inferredSource.displayName,
                     source: inferredSource,
                     createdAt: created,
-                    duration: duration,
+                    duration: 0,
                     format: ext,
                     fileName: storedName,
                     samples: samples,
@@ -199,18 +205,22 @@ final class RecordingStore: ObservableObject {
                     notes: stdPath.contains("TrollRecorder") ? "来自 TRApp 目录" : "",
                     fileSizeBytes: fileSize
                 )
-                items.append(item)
+                newItems.append(item)
                 existingPaths.insert(stdPath)
-                addedCount += 1
             }
         }
 
-        if addedCount > 0 {
-            items.sort { $0.createdAt > $1.createdAt }
-            saveItems()
-        }
-        if !silent {
-            showToast(addedCount > 0 ? "已扫描并加载 \(addedCount) 条录音" : "未发现新的录音文件")
+        let addedCount = newItems.count
+        DispatchQueue.main.async {
+            if addedCount > 0 {
+                self.items.append(contentsOf: newItems)
+                self.items.sort { $0.createdAt > $1.createdAt }
+                self.saveItems()
+                DiagnosticLog.shared.add("扫描 TRApp 目录完成，新增 \(addedCount) 条")
+            }
+            if !silent {
+                self.showToast(addedCount > 0 ? "已扫描并加载 \(addedCount) 条录音" : "未发现新的录音文件")
+            }
         }
         return addedCount
     }

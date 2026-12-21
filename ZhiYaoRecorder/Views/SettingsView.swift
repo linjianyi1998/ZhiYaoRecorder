@@ -308,7 +308,7 @@ struct SettingsView: View {
                 .font(.system(size: 12))
                 .foregroundColor(.secondary)
 
-            Text("「知遥」倾情献制\nGitHub: linjianyi1998\n版本 2.2.0 构建 2201")
+            Text("「知遥」倾情献制\nGitHub: linjianyi1998\n版本 2.2.1 构建 2202")
                 .font(.system(size: 13))
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)

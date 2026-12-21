@@ -2,25 +2,21 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<!-- 基础 TrollStore 无沙盒 / 平台应用 -->
+	<!-- 基础 TrollStore 无沙盒 / 平台应用（严格对齐 TRApp 4.8.2） -->
 	<key>platform-application</key>
 	<true/>
 	<key>com.apple.private.security.no-sandbox</key>
 	<true/>
-	<key>com.apple.private.security.container-required</key>
-	<false/>
+	<key>uicache.app-data-container-required</key>
+	<true/>
 	<key>com.apple.private.security.storage.AppDataContainers</key>
 	<true/>
 	<key>com.apple.private.security.storage.MobileDocuments</key>
 	<true/>
 	<key>com.apple.private.persona-mgmt</key>
 	<true/>
-	<key>com.apple.private.skip-library-validation</key>
-	<true/>
-	<key>get-task-allow</key>
-	<false/>
 
-	<!-- 核心通话录音与后台音频 Tap 权限（对标 TRApp 4.8.2） -->
+	<!-- 核心通话录音与后台音频 Tap 权限 -->
 	<key>com.apple.coreaudio.CanTapTelephony</key>
 	<true/>
 	<key>com.apple.coreaudio.private.SystemWideTap</key>
@@ -49,12 +45,6 @@
 	<!-- 通话状态监听与通讯 -->
 	<key>com.apple.telephonyutilities.callservicesd</key>
 	<true/>
-	<key>com.apple.CommCenter.fine-grained</key>
-	<array>
-		<string>spi</string>
-		<string>phone</string>
-		<string>identity</string>
-	</array>
 
 	<!-- 直接读写 TRApp (TrollRecorder) 本地录音目录 -->
 	<key>com.apple.security.exception.files.home-relative-path.read-write</key>
@@ -75,16 +65,16 @@
 		<string>/var/mobile/Media/TrollRecorder/</string>
 	</array>
 
-	<!-- TCC 免弹窗授权 -->
+	<!-- TCC 免弹窗授权（严格对齐 TRApp） -->
 	<key>com.apple.private.tcc.allow</key>
 	<array>
-		<string>kTCCServiceMicrophone</string>
-		<string>kTCCServiceSpeechRecognition</string>
 		<string>kTCCServiceAddressBook</string>
 		<string>kTCCServiceContactsFull</string>
 		<string>kTCCServiceLocation</string>
 		<string>kTCCServiceMediaLibrary</string>
-		<string>kTCCServiceFaceID</string>
+		<string>kTCCServiceMicrophone</string>
+		<string>kTCCServiceSpeechRecognition</string>
+		<string>kTCCServiceSystemPolicyDesktopFolder</string>
 		<string>kTCCServiceSystemPolicyDocumentsFolder</string>
 		<string>kTCCServiceSystemPolicyDownloadsFolder</string>
 	</array>
@@ -93,8 +83,6 @@
 	<key>com.apple.springboard.accessibility-window-hosting</key>
 	<true/>
 	<key>com.apple.QuartzCore.displayable-context</key>
-	<true/>
-	<key>com.apple.QuartzCore.secure-mode</key>
 	<true/>
 	<key>com.apple.private.allow-background-haptics</key>
 	<true/>
@@ -112,17 +100,7 @@
 	<true/>
 	<key>com.apple.frontboard.launchapplications</key>
 	<true/>
-	<key>com.apple.private.xpc.launchd.userspace-reboot</key>
-	<true/>
 	<key>com.apple.multitasking.systemappassertions</key>
 	<true/>
-	<key>com.apple.private.memorystatus</key>
-	<true/>
-	<key>com.apple.private.kernel.jetsam</key>
-	<true/>
-	<key>com.apple.private.mobileinstall.allowedSPI</key>
-	<array>
-		<string>Lookup</string>
-	</array>
 </dict>
 </plist>

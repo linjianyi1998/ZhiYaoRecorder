@@ -14,8 +14,10 @@ struct DiagnosticsView: View {
                 LabeledContent("Media/TrollRecorder 可读", value: fm.isReadableFile(atPath: RecordingStore.trLegacyDir.path) ? "是" : "否")
                 LabeledContent("通话监听状态", value: callMonitor.statusDescription)
                 Button("立即扫描 TRApp 历史录音") {
-                    let count = store.scanExistingTRAppRecordings(silent: false)
-                    log.add("手动扫描 TRApp 目录，新增 \(count) 条")
+                    log.add("开始后台扫描 TRApp 目录...")
+                    DispatchQueue.global(qos: .utility).async {
+                        store.scanExistingTRAppRecordings(silent: false)
+                    }
                 }
                 Button("发送测试 Darwin 开始命令") {
                     DarwinNotifyBridge.shared.post(DarwinNotifyBridge.notifyDidStart)
