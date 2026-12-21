@@ -28,7 +28,7 @@ final class RecordingStore: ObservableObject {
     private init() {
         self.settings = AppSettings.load()
         Self.ensureDirectories()
-        self.metadataURL = Self.recordingsDirectory().appendingPathComponent("zhiyao_recordings_meta_v3.json")
+        self.metadataURL = Self.recordingsDirectory().appendingPathComponent("zhiyao_recordings_meta_v4.json")
         self.loadItems()
         if settings.enableFaceID {
             AuthService.shared.isLocked = true
@@ -329,7 +329,9 @@ final class RecordingStore: ObservableObject {
         return out
     }
 
-    /// 针对 TRApp 4.8.2 的 manifest.plist 结构精准解析（PrimaryCall / ActiveCalls / CreatedAt / Duration）
+    /// 针对 TRApp 4.8.2 的 manifest.plist 结构精准解析
+    /// PrimaryCall 子键: Address, BundleDisplayName, BundleIdentifier, CallHistoryIdentifier,
+    /// ConnectedAt, Direction, DisconnectedAt, Name, State, Type, UUID
     private static func parseTRAppManifest(_ dict: [String: Any], into out: inout ParsedFolderMeta) {
         if let dur = dict["Duration"] as? NSNumber, dur.doubleValue > 0 {
             out.duration = dur.doubleValue
@@ -348,30 +350,43 @@ final class RecordingStore: ObservableObject {
         }()
 
         if let call = candidateCall {
-            // 尝试提取联系人姓名/备注/号码
-            let titleKeys = ["displayName", "contactName", "callerName", "remark", "nickname", "name", "DisplayName", "ContactName", "CallerName", "Remark", "Name"]
-            for tk in titleKeys {
-                if let v = call[tk] as? String, !v.trimmingCharacters(in: .whitespaces).isEmpty {
-                    out.title = v
-                    break
-                }
+            let rawName = (call["Name"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let rawAddress = (call["Address"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let bundleDisplay = (call["BundleDisplayName"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let bundleID = ((call["BundleIdentifier"] as? String) ?? "").lowercased()
+
+            if !rawAddress.isEmpty {
+                out.phone = rawAddress
             }
-            let phoneKeys = ["phoneNumber", "destinationID", "handle", "remoteParticipant", "phone", "number", "PhoneNumber", "DestinationID", "Handle", "RemoteParticipant", "Identifier", "identifier"]
-            for pk in phoneKeys {
-                if let v = call[pk] as? String, !v.trimmingCharacters(in: .whitespaces).isEmpty {
-                    out.phone = v
-                    break
-                }
+            // 若 Name 是空或等于泛称（如 "电话" / "微信" / BundleDisplayName），优先显示真实号码 Address
+            let genericNames: Set<String> = ["电话", "Phone", "微信", "WeChat", "通话", "Call", bundleDisplay]
+            if !rawName.isEmpty && !genericNames.contains(rawName) {
+                out.title = rawName
+            } else if !rawAddress.isEmpty {
+                out.title = rawAddress
+            } else if !rawName.isEmpty {
+                out.title = rawName
+            } else if !bundleDisplay.isEmpty {
+                out.title = bundleDisplay
             }
-            // 判断来源（微信 / Telegram / 来电 / 去电）
-            let providerStr = ((call["provider"] as? String) ?? (call["Provider"] as? String) ?? (call["bundleIdentifier"] as? String) ?? (call["BundleIdentifier"] as? String) ?? (call["app"] as? String) ?? "").lowercased()
-            if providerStr.contains("wechat") || providerStr.contains("weixin") || providerStr.contains("micromessenger") || providerStr.contains("tencent.xin") {
+
+            // 来源与方向
+            if bundleID.contains("tencent.xin") || bundleID.contains("wechat") || bundleID.contains("weixin") || bundleDisplay.contains("微信") {
                 out.source = .wechat
-            } else {
-                let isOut = (call["isOutgoing"] as? Bool) ?? (call["IsOutgoing"] as? Bool) ?? (call["outgoing"] as? Bool)
-                let isIn = (call["isIncoming"] as? Bool) ?? (call["IsIncoming"] as? Bool) ?? (call["incoming"] as? Bool)
-                if isOut == true { out.source = .outgoing }
-                else if isIn == true { out.source = .incoming }
+            } else if let dirStr = call["Direction"] as? String {
+                let d = dirStr.lowercased()
+                if d.contains("out") { out.source = .outgoing }
+                else if d.contains("in") { out.source = .incoming }
+            } else if let dirNum = call["Direction"] as? NSNumber {
+                // TRApp 中通常 1 = incoming / 2 = outgoing（或 0/1）
+                if dirNum.intValue == 2 || dirNum.intValue == 1 {
+                    out.source = dirNum.intValue == 2 ? .outgoing : .incoming
+                }
+            }
+
+            // 开始时间兜底
+            if out.date == nil, let conn = call["ConnectedAt"] as? Date {
+                out.date = conn
             }
         }
     }

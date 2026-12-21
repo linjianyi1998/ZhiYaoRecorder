@@ -50,36 +50,35 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v2.4.0_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v2.4.1_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           if [ -f "Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget" ]; then
             ldid -SZhiYaoWidget/ZhiYaoWidget.entitlements Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget
           fi
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v2.4.0_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v2.4.0_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v2.4.1_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v2.4.1_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v2.4.0_TrollStore
-          path: ZhiYaoRecorder_v2.4.0_TrollStore.ipa
+          name: ZhiYaoRecorder_v2.4.1_TrollStore
+          path: ZhiYaoRecorder_v2.4.1_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.4.0
-          name: 知遥录音 v2.4.0 (修复播放无声 + manifest.plist 解析 + 桌面小组件)
+          tag_name: v2.4.1
+          name: 知遥录音 v2.4.1 (修复 OSStatus -50 播放 + 还原手机号 Address)
           body: |
-            ## 知遥录音 v2.4.0
+            ## 知遥录音 v2.4.1
 
-            - **修复点击播放无声**：修正 iOS 16 `AVAudioSession` `.playback` 非法选项 `.allowBluetooth`（改用 `.allowAirPlay` + `volume = 1.0`），异常会同步输出 Toast 与诊断日志；并在列表行右下角增加直接播放/暂停按钮
-            - **精准解析 TRApp `manifest.plist`**：针对 `PrimaryCall / ActiveCalls / CreatedAt / Duration` 提取联系人姓名、号码、来去电 / 微信来源与时长，并记录 `PrimaryCall` 子键
-            - **AudioQueue 低层引擎真机测试面板**：「通话录音」设置页新增一键采集测试与微信桥接触发测试
-            - **桌面 WidgetKit 小组件扩展 (`ZhiYaoWidget`)**：支持小号/中号桌面小组件一键开始/停止录音
+            - 彻底修复点击播放 `OSStatus -50`：移除 `.playback` 类别下非法选项 `.allowAirPlay`，并增加默认会话兜底播放
+            - 精准解析 `PrimaryCall.Address` / `Name` / `BundleDisplayName` / `BundleIdentifier` / `Direction`，原版显示为「电话」的条目自动显示真实手机号
+            - 升级元数据缓存为 `v4` 自动刷新全部 604 条历史录音
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v2.4.0_TrollStore.ipa
+          files: ZhiYaoRecorder_v2.4.1_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

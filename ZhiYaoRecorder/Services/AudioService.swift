@@ -194,8 +194,8 @@ final class AudioService: NSObject, ObservableObject {
         }
         do {
             let session = AVAudioSession.sharedInstance()
-            // 注意：iOS 16 上 .playback 不能使用 .allowBluetooth（否则抛 OSStatus -50 导致无声）
-            try session.setCategory(.playback, mode: .default, options: [.allowAirPlay])
+            // 仅传最纯净的 .playback + .default，不传 .allowBluetooth / .allowAirPlay 避免 OSStatus -50
+            try session.setCategory(.playback, mode: .default)
             try session.setActive(true)
 
             let p = try AVAudioPlayer(contentsOf: url)
@@ -219,6 +219,25 @@ final class AudioService: NSObject, ObservableObject {
             self.startPlaybackTimer()
             DiagnosticLog.shared.add("开始播放: \(item.title) (\(Int(p.duration))s)")
         } catch {
+            // 若 AVAudioSession 抛错则再尝试直接用 AVAudioPlayer 默认会话播放
+            do {
+                let p = try AVAudioPlayer(contentsOf: url)
+                p.delegate = self
+                p.enableRate = true
+                p.volume = 1.0
+                p.rate = playbackRate
+                p.prepareToPlay()
+                if p.play() {
+                    self.player = p
+                    self.playingItemID = item.id
+                    self.playbackDuration = p.duration
+                    self.playbackTime = 0
+                    self.isPlaying = true
+                    self.startPlaybackTimer()
+                    DiagnosticLog.shared.add("兜底播放成功: \(item.title)")
+                    return
+                }
+            } catch {}
             let msg = "播放失败: \(error.localizedDescription)"
             DiagnosticLog.shared.add(msg)
             RecordingStore.shared.showToast(msg)
