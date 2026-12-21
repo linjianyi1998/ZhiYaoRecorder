@@ -312,10 +312,10 @@ final class AudioService: NSObject, ObservableObject {
 
     static func makeGentlePlaceholder(count: Int = 64, seed: Int = 7) -> [Float] {
         var result: [Float] = []
-        var x = abs(seed * 1103515245 + 12345) & 0x7fffffff
-        for i in 0..<count {
-            x = (x &* 1103515245 &+ 12345) & 0x7fffffff
-            let r = Float(x % 100) / 100.0
+        var x: UInt64 = UInt64(bitPattern: Int64(seed)) &* 1103515245 &+ 12345
+        for i in 0..<max(1, count) {
+            x = x &* 1103515245 &+ 12345
+            let r = Float((x >> 16) % 100) / 100.0
             let wave = sin(Double(i) * 0.45) * 0.35 + 0.5
             let val: Float = r > 0.72 ? 0.08 : max(0.12, min(0.96, Float(wave) * (0.4 + r * 0.6)))
             result.append(val)

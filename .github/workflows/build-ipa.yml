@@ -50,32 +50,32 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v2.2.1_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v2.2.2_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v2.2.1_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v2.2.1_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v2.2.2_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v2.2.2_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v2.2.1_TrollStore
-          path: ZhiYaoRecorder_v2.2.1_TrollStore.ipa
+          name: ZhiYaoRecorder_v2.2.2_TrollStore
+          path: ZhiYaoRecorder_v2.2.2_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.2.1
-          name: 知遥录音 v2.2.1 (修复启动闪退)
+          tag_name: v2.2.2
+          name: 知遥录音 v2.2.2 (根治整型溢出闪退)
           body: |
-            ## 知遥录音 v2.2.1 · 紧急修复启动闪退
+            ## 知遥录音 v2.2.2 · 根据真机 .ips 崩溃日志精准修复
 
-            - 修复 TrollStore 容器 entitlement：移除导致无数据容器闪退的 `com.apple.private.security.container-required = false`，改为与 `TRApp 4.8.2` 一致的 `uicache.app-data-container-required = true`
-            - 移除非必要的 `get-task-allow` / `skip-library-validation` / `kTCCServiceFaceID`
-            - 将 TRApp 历史录音扫描移至后台异步执行，避免启动卡死 Watchdog
+            - 修复 `AudioService.makeGentlePlaceholder(count:seed:)` 在扫描真实 `TRApp` 历史录音时因 `seed * 1103515245 + 12345` 触发 Swift 算术溢出 (`EXC_BREAKPOINT / SIGTRAP`) 的崩溃
+            - `RecordingStore.scanExistingTRAppRecordings` 改用溢出安全的 UTF-8 hash seed 计算，杜绝 `Int.min` / 大哈希崩溃
+            - 修复 `project.yml` 中 `CFBundleShortVersionString` / `CFBundleVersion` 未同步更新的问题
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v2.2.1_TrollStore.ipa
+          files: ZhiYaoRecorder_v2.2.2_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

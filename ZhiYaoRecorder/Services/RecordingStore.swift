@@ -180,7 +180,8 @@ final class RecordingStore: ObservableObject {
                 let created = vals?.creationDate ?? vals?.contentModificationDate ?? Date()
                 let baseName = url.deletingPathExtension().lastPathComponent
                 let inferredSource = Self.inferSource(from: baseName)
-                let samples = AudioService.makeGentlePlaceholder(count: 64, seed: abs(baseName.hashValue))
+                let safeSeed = baseName.utf8.reduce(0) { ($0 &* 31) &+ Int($1) }
+                let samples = AudioService.makeGentlePlaceholder(count: 64, seed: safeSeed)
 
                 // 若在当前主目录则存相对路径，否则存绝对路径避免丢失
                 let storedName: String = {
