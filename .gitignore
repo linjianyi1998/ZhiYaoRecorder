@@ -1,0 +1,7 @@
+build/
+*.xcodeproj/
+DerivedData/
+.DS_Store
+*.ipa
+Payload/
+ZhiYaoRecorder/Assets.xcassets/AppIcon.appiconset/AppIcon.png

@@ -1,0 +1,76 @@
+name: ZhiYaoRecorder
+options:
+  bundleIdPrefix: com.zhiyao
+  deploymentTarget:
+    iOS: "16.0"
+  xcodeVersion: "15.0"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1001"
+    SWIFT_VERSION: "5.9"
+    TARGETED_DEVICE_FAMILY: "1"
+    SUPPORTED_PLATFORMS: iphoneos
+    ARCHS: arm64
+    ONLY_ACTIVE_ARCH: "NO"
+    ENABLE_BITCODE: "NO"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGNING_ALLOWED: "NO"
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGN_IDENTITY: ""
+
+targets:
+  ZhiYaoRecorder:
+    type: application
+    platform: iOS
+    sources:
+      - path: ZhiYaoRecorder
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zhiyao.recorder
+        PRODUCT_NAME: ZhiYaoRecorder
+        INFOPLIST_FILE: ZhiYaoRecorder/Info.plist
+        CODE_SIGN_ENTITLEMENTS: ZhiYaoRecorder/ZhiYaoRecorder.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        GENERATE_INFOPLIST_FILE: "NO"
+    info:
+      path: ZhiYaoRecorder/Info.plist
+      properties:
+        CFBundleDisplayName: 知遥录音
+        CFBundleName: ZhiYaoRecorder
+        CFBundleIdentifier: com.zhiyao.recorder
+        CFBundleShortVersionString: "1.0.0"
+        CFBundleVersion: "1001"
+        CFBundlePackageType: APPL
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundleDevelopmentRegion: zh_CN
+        CFBundleLocalizations:
+          - zh-Hans
+          - en
+        LSRequiresIPhoneOS: true
+        UILaunchScreen:
+          UIColorName: ""
+        UIRequiresFullScreen: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        UIBackgroundModes:
+          - audio
+          - location
+          - processing
+        CFBundleURLTypes:
+          - CFBundleURLName: com.zhiyao.recorder
+            CFBundleURLSchemes:
+              - zhiyaorecorder
+        NSMicrophoneUsageDescription: "知遥录音需要访问麦克风以录制音频与通话内容。"
+        NSSpeechRecognitionUsageDescription: "知遥录音需要语音识别权限以提供免费的实时字幕与录音转文字功能。"
+        NSContactsUsageDescription: "知遥录音可读取联系人姓名，以便在录音列表中展示友好名称。"
+        NSLocationWhenInUseUsageDescription: "知遥录音可在录音时记录所在位置。"
+        NSLocationAlwaysAndWhenInUseUsageDescription: "知遥录音可在后台录音时记录位置变化。"
+        NSFaceIDUsageDescription: "使用面容 ID 解锁知遥录音，保护你的本地录音隐私。"
+        NSLocalNetworkUsageDescription: "用于启动本地局域网 WebDAV/浏览器导出服务，方便传输录音文件。"
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true

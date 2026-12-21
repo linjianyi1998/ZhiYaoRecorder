@@ -1,0 +1,81 @@
+name: Build TrollStore IPA
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ipa:
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen and ldid
+        run: |
+          brew install xcodegen ldid
+
+      - name: Generate AppIcon PNG
+        run: |
+          python3 scripts/generate_icon.py
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate
+
+      - name: Build unsigned arm64 Release .app
+        run: |
+          xcodebuild \
+            -project ZhiYaoRecorder.xcodeproj \
+            -scheme ZhiYaoRecorder \
+            -configuration Release \
+            -sdk iphoneos \
+            -arch arm64 \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=YES \
+            build
+
+      - name: Sign with TrollStore entitlements (ldid) and package IPA
+        run: |
+          APP_PATH="$(find build/Build/Products/Release-iphoneos -name 'ZhiYaoRecorder.app' -maxdepth 2 | head -n 1)"
+          if [ -z "$APP_PATH" ]; then
+            echo "ERROR: ZhiYaoRecorder.app not found"
+            exit 1
+          fi
+          rm -rf Payload ZhiYaoRecorder_v1.0.0_TrollStore.ipa
+          mkdir -p Payload
+          cp -R "$APP_PATH" Payload/
+          ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
+          zip -qry ZhiYaoRecorder_v1.0.0_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v1.0.0_TrollStore.ipa
+
+      - name: Upload IPA Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ZhiYaoRecorder_v1.0.0_TrollStore
+          path: ZhiYaoRecorder_v1.0.0_TrollStore.ipa
+          retention-days: 90
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0
+          name: 知遥录音 v1.0.0 (TrollStore 免签版)
+          body: |
+            ## 知遥录音 v1.0.0 · TrollStore 免签直装版
+
+            - 适配机型：iPhone 14 Pro / iOS 16.0 - 16.6.1 / TrollStore
+            - 免签直装：已通过 `ldid` 注入 TrollStore 所需 entitlements，无需 Apple 开发者证书
+            - 全部功能免费开放，无内购、无订阅限制、无广告
+            - 作者署名：**知遥** · GitHub: `linjianyi1998`
+          files: ZhiYaoRecorder_v1.0.0_TrollStore.ipa
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
