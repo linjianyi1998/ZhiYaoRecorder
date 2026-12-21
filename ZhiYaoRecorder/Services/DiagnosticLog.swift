@@ -14,7 +14,9 @@ final class DiagnosticLog: ObservableObject {
     }()
 
     private init() {
-        add("知遥录音 v2.2.0 初始化完成")
+        let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.3.0"
+        let bld = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2301"
+        add("知遥录音 v\(ver) (\(bld)) 初始化完成")
     }
 
     func add(_ message: String) {
@@ -49,8 +51,10 @@ final class DiagnosticLog: ObservableObject {
             @unknown default: return "未知"
             }
         }()
+        let ver = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.3.0"
+        let bld = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2301"
         let lines = [
-            "版本: 2.2.0 (2201)",
+            "版本: \(ver) (\(bld))",
             "当前录音目录: \(current)",
             "TRApp 主目录存在: \(fm.fileExists(atPath: primary)) / 可写: \(fm.isWritableFile(atPath: primary))",
             "TRApp 旧目录存在: \(fm.fileExists(atPath: legacy)) / 可读: \(fm.isReadableFile(atPath: legacy))",

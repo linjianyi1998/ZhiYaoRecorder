@@ -59,15 +59,16 @@ struct RecordingsView: View {
                     } else {
                         List {
                             ForEach(store.activeItems) { item in
-                                recordingRow(item)
-                                    .listRowBackground(Color.clear)
-                                    .listRowSeparatorTint(Color.primary.opacity(0.08))
-                                    .listRowInsets(EdgeInsets(top: 12, leading: 18, bottom: 12, trailing: 18))
-                                    .contentShape(Rectangle())
-                                    .onTapGesture {
-                                        selectedItem = item
-                                    }
-                                    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                                Button {
+                                    selectedItem = item
+                                } label: {
+                                    recordingRow(item)
+                                }
+                                .buttonStyle(.plain)
+                                .listRowBackground(Color.clear)
+                                .listRowSeparatorTint(Color.primary.opacity(0.08))
+                                .listRowInsets(EdgeInsets(top: 12, leading: 18, bottom: 12, trailing: 18))
+                                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                         Button(role: .destructive) {
                                             store.moveToTrashOrDelete(item)
                                         } label: {
@@ -269,18 +270,11 @@ struct RecordingsView: View {
                 WaveformStripView(
                     samples: item.samples,
                     progress: progress,
-                    isPlaying: audio.playingItemID == item.id
-                ) { frac in
-                    let url = store.fileURL(for: item)
-                    if item.isSampleDemo || !FileManager.default.fileExists(atPath: url.path) {
-                        store.showToast("演示条目无音频文件，点击开始真实录音吧")
-                        return
-                    }
-                    if audio.playingItemID != item.id {
-                        audio.togglePlay(item: item, url: url)
-                    }
-                    audio.seek(to: frac)
-                }
+                    isPlaying: audio.playingItemID == item.id,
+                    onSeek: audio.playingItemID == item.id ? { frac in
+                        audio.seek(to: frac)
+                    } : nil
+                )
             }
 
             HStack(spacing: 6) {

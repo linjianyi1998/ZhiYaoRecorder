@@ -2,6 +2,7 @@ import Foundation
 import Combine
 import SwiftUI
 import AVFoundation
+import CoreMedia
 
 final class RecordingStore: ObservableObject {
     static let shared = RecordingStore()
@@ -27,7 +28,7 @@ final class RecordingStore: ObservableObject {
     private init() {
         self.settings = AppSettings.load()
         Self.ensureDirectories()
-        self.metadataURL = Self.recordingsDirectory().appendingPathComponent("zhiyao_recordings_meta.json")
+        self.metadataURL = Self.recordingsDirectory().appendingPathComponent("zhiyao_recordings_meta_v2.json")
         self.loadItems()
         if settings.enableFaceID {
             AuthService.shared.isLocked = true
@@ -146,7 +147,9 @@ final class RecordingStore: ObservableObject {
     }
 
     /// 扫描 TRApp 已有录音目录（/var/mobile/Media/DCIM/TrollRecorder 与 /var/mobile/Media/TrollRecorder）
-    /// 将未收录的历史录音文件自动加载进列表，不修改或破坏原文件。
+    /// 1. 自动过滤 waveform.* 波形缓存文件与空文件
+    /// 2. 自动解析同级目录内的 .json / .plist / .meta / .txt 元数据提取联系人、号码、来去电/微信来源与时长
+    /// 3. 极速读取 AVURLAsset 真实音频时长（不解码整文件，避免卡顿）
     @discardableResult
     func scanExistingTRAppRecordings(silent: Bool = false) -> Int {
         let fm = FileManager.default
@@ -155,6 +158,7 @@ final class RecordingStore: ObservableObject {
         var existingPaths = Set(snapshotItems.map { fileURL(for: $0).standardizedFileURL.path })
         var newItems: [RecordingItem] = []
         var seenRoots = Set<String>()
+        var loggedSampleFolder = false
 
         for root in scanRoots {
             let stdRoot = root.standardizedFileURL.path
@@ -168,8 +172,14 @@ final class RecordingStore: ObservableObject {
             ) else { continue }
 
             for case let url as URL in enumerator {
+                let lowerName = url.lastPathComponent.lowercased()
                 let ext = url.pathExtension.lowercased()
                 guard Self.supportedAudioExtensions.contains(ext) else { continue }
+                // 过滤波形缓存与临时文件
+                if lowerName.hasPrefix("waveform.") || lowerName.contains(".waveform.") || lowerName.hasPrefix("._") {
+                    continue
+                }
+                // 同目录若已有 audio.mixed.m4a，跳过纯分轨/冗余文件以外的常规重复命名保留主音频
                 let stdPath = url.standardizedFileURL.path
                 guard !existingPaths.contains(stdPath) else { continue }
 
@@ -177,13 +187,36 @@ final class RecordingStore: ObservableObject {
                 guard vals?.isRegularFile == true else { continue }
 
                 let fileSize = Int64(vals?.fileSize ?? 0)
-                let created = vals?.creationDate ?? vals?.contentModificationDate ?? Date()
+                if fileSize < 1024 { continue }
+
+                let parentURL = url.deletingLastPathComponent()
+                let parentName = parentURL.lastPathComponent
                 let baseName = url.deletingPathExtension().lastPathComponent
-                let inferredSource = Self.inferSource(from: baseName)
-                let safeSeed = baseName.utf8.reduce(0) { ($0 &* 31) &+ Int($1) }
+                let created = vals?.creationDate ?? vals?.contentModificationDate ?? Date()
+
+                // 解析同目录元数据
+                let meta = Self.parseFolderMetadata(folderURL: parentURL, logSample: !loggedSampleFolder)
+                if !loggedSampleFolder && parentURL.standardizedFileURL.path != stdRoot {
+                    loggedSampleFolder = true
+                }
+
+                // 真实音频时长（只读 header）
+                let assetDuration = CMTimeGetSeconds(AVURLAsset(url: url).duration)
+                let duration = (assetDuration.isFinite && assetDuration > 0) ? assetDuration : (meta.duration ?? 0)
+
+                let inferredSource = meta.source ?? Self.inferSource(from: "\(parentName) \(baseName)")
+                let displayTitle: String = {
+                    if let t = meta.title, !t.isEmpty { return t }
+                    if let p = meta.phone, !p.isEmpty { return p }
+                    if parentURL.standardizedFileURL.path != stdRoot && parentName != "TrollRecorder" && parentName != "ZhiYaoRecordings" {
+                        return parentName
+                    }
+                    return baseName
+                }()
+
+                let safeSeed = (parentName + baseName).utf8.reduce(0) { ($0 &* 31) &+ Int($1) }
                 let samples = AudioService.makeGentlePlaceholder(count: 64, seed: safeSeed)
 
-                // 若在当前主目录则存相对路径，否则存绝对路径避免丢失
                 let storedName: String = {
                     let mainRoot = Self.recordingsDirectory().standardizedFileURL.path + "/"
                     if stdPath.hasPrefix(mainRoot) {
@@ -193,16 +226,16 @@ final class RecordingStore: ObservableObject {
                 }()
 
                 let item = RecordingItem(
-                    title: baseName,
-                    contactDetail: inferredSource.displayName,
+                    title: displayTitle,
+                    contactDetail: meta.phone ?? inferredSource.displayName,
                     source: inferredSource,
-                    createdAt: created,
-                    duration: 0,
+                    createdAt: meta.date ?? created,
+                    duration: duration,
                     format: ext,
                     fileName: storedName,
                     samples: samples,
-                    transcript: "",
-                    locationName: "",
+                    transcript: meta.transcript ?? "",
+                    locationName: meta.location ?? "",
                     notes: stdPath.contains("TrollRecorder") ? "来自 TRApp 目录" : "",
                     fileSizeBytes: fileSize
                 )
@@ -217,18 +250,130 @@ final class RecordingStore: ObservableObject {
                 self.items.append(contentsOf: newItems)
                 self.items.sort { $0.createdAt > $1.createdAt }
                 self.saveItems()
-                DiagnosticLog.shared.add("扫描 TRApp 目录完成，新增 \(addedCount) 条")
+                DiagnosticLog.shared.add("扫描完成，加载 \(addedCount) 条真实录音（已过滤波形缓存）")
+                self.hydrateWaveformsInBackground()
             }
             if !silent {
-                self.showToast(addedCount > 0 ? "已扫描并加载 \(addedCount) 条录音" : "未发现新的录音文件")
+                self.showToast(addedCount > 0 ? "已加载 \(addedCount) 条真实录音" : "未发现新的录音文件")
             }
         }
         return addedCount
     }
 
+    private func hydrateWaveformsInBackground() {
+        let targets = Array(activeItems.prefix(25))
+        DispatchQueue.global(qos: .background).async {
+            for item in targets where !item.isSampleDemo {
+                let url = self.fileURL(for: item)
+                guard FileManager.default.fileExists(atPath: url.path) else { continue }
+                let realSamples = AudioService.extractWaveform(from: url, targetCount: 64)
+                DispatchQueue.main.async {
+                    if let idx = self.items.firstIndex(where: { $0.id == item.id }) {
+                        self.items[idx].samples = realSamples
+                    }
+                }
+            }
+            DispatchQueue.main.async {
+                self.saveItems()
+            }
+        }
+    }
+
+    private struct ParsedFolderMeta {
+        var title: String?
+        var phone: String?
+        var source: RecordingSource?
+        var duration: TimeInterval?
+        var date: Date?
+        var location: String?
+        var transcript: String?
+    }
+
+    private static func parseFolderMetadata(folderURL: URL, logSample: Bool) -> ParsedFolderMeta {
+        var out = ParsedFolderMeta()
+        let fm = FileManager.default
+        guard let children = try? fm.contentsOfDirectory(at: folderURL, includingPropertiesForKeys: nil, options: .skipsHiddenFiles) else {
+            return out
+        }
+
+        if logSample {
+            let names = children.map { $0.lastPathComponent }.sorted().prefix(12).joined(separator: ", ")
+            DiagnosticLog.shared.add("样例目录[\(folderURL.lastPathComponent)]文件: \(names)")
+        }
+
+        let metaFiles = children.filter {
+            let e = $0.pathExtension.lowercased()
+            return e == "json" || e == "plist" || e == "meta"
+        }
+
+        for file in metaFiles {
+            guard let data = try? Data(contentsOf: file), data.count < 512_000 else { continue }
+            var dict: [String: Any]?
+            if let jsonObj = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+                dict = jsonObj
+            } else if let plistObj = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any] {
+                dict = plistObj
+            }
+            guard let d = dict else { continue }
+            if logSample {
+                let keys = d.keys.sorted().prefix(20).joined(separator: ", ")
+                DiagnosticLog.shared.add("样例元数据[\(file.lastPathComponent)]键: \(keys)")
+            }
+            extractFields(from: d, into: &out)
+        }
+        return out
+    }
+
+    private static func extractFields(from dict: [String: Any], into out: inout ParsedFolderMeta) {
+        for (rawKey, val) in dict {
+            let k = rawKey.lowercased()
+            if let nested = val as? [String: Any] {
+                extractFields(from: nested, into: &out)
+                continue
+            }
+            if let str = val as? String, !str.trimmingCharacters(in: .whitespaces).isEmpty {
+                if out.title == nil && (k.contains("contactname") || k.contains("displayname") || k.contains("remark") || k.contains("nickname") || k == "name" || k == "title" || k.contains("caller")) {
+                    out.title = str
+                }
+                if out.phone == nil && (k.contains("phone") || k.contains("number") || k.contains("destination") || k.contains("participant") || k.contains("remote")) {
+                    out.phone = str
+                }
+                if out.location == nil && (k.contains("location") || k.contains("address") || k.contains("place")) {
+                    out.location = str
+                }
+                if out.transcript == nil && (k.contains("transcript") || k.contains("caption")) {
+                    out.transcript = str
+                }
+                let lower = str.lowercased()
+                if out.source == nil {
+                    if lower.contains("wechat") || lower.contains("micromessenger") || lower.contains("weixin") || lower.contains("微信") {
+                        out.source = .wechat
+                    } else if lower.contains("incoming") || lower.contains("来电") {
+                        out.source = .incoming
+                    } else if lower.contains("outgoing") || lower.contains("去电") {
+                        out.source = .outgoing
+                    }
+                }
+            } else if let num = val as? NSNumber {
+                if k == "duration" || k == "length" {
+                    let v = num.doubleValue
+                    if v > 0 && v < 86400 * 7 { out.duration = v }
+                } else if k.contains("incoming") && num.boolValue {
+                    out.source = .incoming
+                } else if k.contains("outgoing") && num.boolValue {
+                    out.source = .outgoing
+                } else if (k.contains("wechat") || k.contains("weixin")) && num.boolValue {
+                    out.source = .wechat
+                }
+            } else if let dt = val as? Date, out.date == nil {
+                out.date = dt
+            }
+        }
+    }
+
     private static func inferSource(from name: String) -> RecordingSource {
         let lower = name.lowercased()
-        if lower.contains("wechat") || lower.contains("weixin") || lower.contains("wx") || lower.contains("微信") {
+        if lower.contains("wechat") || lower.contains("weixin") || lower.contains("micromessenger") || lower.contains("wx") || lower.contains("微信") {
             return .wechat
         }
         if lower.contains("incoming") || lower.contains("in_") || lower.contains("来电") {

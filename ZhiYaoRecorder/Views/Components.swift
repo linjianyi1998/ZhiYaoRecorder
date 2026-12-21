@@ -86,16 +86,30 @@ struct WaveformStripView: View {
                 .padding(.horizontal, 8)
             }
             .contentShape(Rectangle())
-            .gesture(
+            .modifier(OptionalSeekGesture(enabled: onSeek != nil, width: w, onSeek: onSeek))
+        }
+        .frame(height: 36)
+    }
+}
+
+private struct OptionalSeekGesture: ViewModifier {
+    let enabled: Bool
+    let width: CGFloat
+    let onSeek: ((Double) -> Void)?
+
+    func body(content: Content) -> some View {
+        if enabled, let onSeek = onSeek {
+            content.gesture(
                 DragGesture(minimumDistance: 0)
                     .onEnded { value in
-                        guard let onSeek = onSeek, w > 0 else { return }
-                        let f = max(0, min(1, value.location.x / w))
+                        guard width > 0 else { return }
+                        let f = max(0, min(1, value.location.x / width))
                         onSeek(f)
                     }
             )
+        } else {
+            content
         }
-        .frame(height: 36)
     }
 }
 
