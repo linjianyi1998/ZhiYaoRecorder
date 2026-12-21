@@ -3,6 +3,7 @@ import Combine
 import SwiftUI
 import AVFoundation
 import CoreMedia
+import AudioToolbox
 
 final class RecordingStore: ObservableObject {
     static let shared = RecordingStore()
@@ -42,6 +43,9 @@ final class RecordingStore: ObservableObject {
             }
             self.setupCallMonitor()
             self.setupDarwinBridge()
+            if self.settings.checkUpdatesOnLaunch {
+                self.checkForUpdates(silent: true)
+            }
             DispatchQueue.global(qos: .utility).async {
                 self.scanExistingTRAppRecordings(silent: true)
             }
@@ -542,10 +546,13 @@ final class RecordingStore: ObservableObject {
             guard let self = self else { return }
             switch result {
             case .success:
-                if self.settings.hapticFeedback {
+                if self.settings.playRecordWarning && !self.settings.silentMode {
+                    AudioServicesPlaySystemSound(1113)
+                }
+                if self.settings.hapticFeedback && !self.settings.silentMode {
                     NotificationHapticsService.shared.impact(.medium)
                 }
-                if self.settings.notifyOnStart && self.settings.showStartBanner {
+                if self.settings.notifyOnStart && self.settings.showStartBanner && !self.settings.silentMode {
                     NotificationHapticsService.shared.sendNotification(
                         title: "知遥录音 · 已开始",
                         body: self.settings.showNotificationDetail ? "正在录制 \(source.displayName) (\(ext.uppercased()))" : "录音进行中",
@@ -596,16 +603,21 @@ final class RecordingStore: ObservableObject {
         items.insert(item, at: 0)
         saveItems()
 
-        if settings.hapticFeedback {
+        if settings.hapticFeedback && !settings.silentMode {
             NotificationHapticsService.shared.notify(.success)
         }
-        if settings.notifyOnEnd && settings.showEndBanner {
+        if settings.notifyOnEnd && settings.showEndBanner && !settings.silentMode {
             NotificationHapticsService.shared.sendNotification(
                 title: "知遥录音 · 已保存",
                 body: self.settings.showNotificationDetail ? "时长 \(item.formattedDuration) · \(item.formattedFileSize)" : "录音已完成",
                 sound: self.settings.soundNotification,
                 badgeCount: self.settings.showBadge ? 0 : nil
             )
+        }
+        if settings.openAppOnEnd, let url = URL(string: "zhiyaorecorder://open") {
+            DispatchQueue.main.async {
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)
+            }
         }
         DarwinNotifyBridge.shared.post(DarwinNotifyBridge.notifyDidStop)
         DiagnosticLog.shared.add("保存录音: \(item.title) (\(item.formattedDuration))")
@@ -813,6 +825,36 @@ final class RecordingStore: ObservableObject {
     func resetAllSettings() {
         self.settings = AppSettings()
         showToast("已恢复默认设置")
+    }
+
+    /// 真实检查 GitHub Releases 最新版本
+    func checkForUpdates(silent: Bool = false) {
+        guard let url = URL(string: "https://api.github.com/repos/linjianyi1998/ZhiYaoRecorder/releases/latest") else { return }
+        var req = URLRequest(url: url, timeoutInterval: 8)
+        req.setValue("ZhiYaoRecorder", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: req) { [weak self] data, _, err in
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                if let err = err {
+                    if !silent { self.showToast("检查更新失败: \(err.localizedDescription)") }
+                    return
+                }
+                guard let data = data,
+                      let obj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                      let tag = obj["tag_name"] as? String else {
+                    if !silent { self.showToast("未获取到版本信息") }
+                    return
+                }
+                let latest = tag.replacingOccurrences(of: "v", with: "")
+                let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "2.8.0"
+                if latest != current && latest.compare(current, options: .numeric) == .orderedDescending {
+                    self.showToast("发现新版本 \(tag)，可前往 GitHub 下载")
+                    DiagnosticLog.shared.add("检测到新版本: \(tag)（当前 \(current)）")
+                } else if !silent {
+                    self.showToast("当前已是最新版本 v\(current)")
+                }
+            }
+        }.resume()
     }
 }
 

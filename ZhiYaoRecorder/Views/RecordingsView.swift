@@ -243,7 +243,12 @@ struct RecordingsView: View {
 
         return VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .center, spacing: 10) {
-                SourceIconView(source: item.source, large: store.settings.showLargeIcon)
+                SourceIconView(
+                    source: item.source,
+                    large: store.settings.showLargeIcon,
+                    showAvatar: store.settings.showContactAvatar,
+                    title: item.title
+                )
 
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {

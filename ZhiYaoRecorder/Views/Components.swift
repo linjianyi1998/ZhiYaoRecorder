@@ -138,10 +138,12 @@ struct LiveWaveformView: View {
     }
 }
 
-// MARK: - 来源圆形徽章图标（统一柔和高级配色）
+// MARK: - 来源圆形徽章图标（统一柔和高级配色，支持联系人首字头像模式）
 struct SourceIconView: View {
     let source: RecordingSource
     let large: Bool
+    var showAvatar: Bool = false
+    var title: String = ""
 
     private var tintColor: Color {
         switch source {
@@ -155,14 +157,27 @@ struct SourceIconView: View {
     var body: some View {
         let box: CGFloat = large ? 32 : 28
         let iconSize: CGFloat = large ? 14.5 : 13
-        ZStack {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .fill(tintColor.opacity(0.13))
-            Image(systemName: source.systemIcon)
-                .font(.system(size: iconSize, weight: .semibold))
-                .foregroundColor(tintColor)
+        let firstChar = title.trimmingCharacters(in: .whitespaces).first.map { String($0) } ?? ""
+
+        if showAvatar && !firstChar.isEmpty {
+            ZStack {
+                Circle()
+                    .fill(tintColor.opacity(0.18))
+                Text(firstChar)
+                    .font(.system(size: large ? 14 : 12.5, weight: .bold))
+                    .foregroundColor(tintColor)
+            }
+            .frame(width: box, height: box)
+        } else {
+            ZStack {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(tintColor.opacity(0.13))
+                Image(systemName: source.systemIcon)
+                    .font(.system(size: iconSize, weight: .semibold))
+                    .foregroundColor(tintColor)
+            }
+            .frame(width: box, height: box)
         }
-        .frame(width: box, height: box)
     }
 }
 
@@ -225,13 +240,24 @@ struct FloatingBallOverlay: View {
             if store.settings.hapticFeedback {
                 NotificationHapticsService.shared.impact(.heavy)
             }
-            if caption.isListening {
-                caption.stopLiveCaption()
-                store.showToast("已关闭实时字幕")
-            } else {
-                store.settings.liveCaptionEnabled = true
-                caption.startLiveCaption(staySeconds: store.settings.captionStaySeconds)
-                store.showToast("已开启实时字幕")
+            switch store.settings.floatingBallLongPressAction {
+            case "开始/停止录音":
+                if audio.isRecording {
+                    store.stopCurrentRecording()
+                } else {
+                    store.startNewRecording(source: .memo)
+                }
+            case "无动作":
+                break
+            default:
+                if caption.isListening {
+                    caption.stopLiveCaption()
+                    store.showToast("已关闭实时字幕")
+                } else {
+                    store.settings.liveCaptionEnabled = true
+                    caption.startLiveCaption(staySeconds: store.settings.captionStaySeconds)
+                    store.showToast("已开启实时字幕")
+                }
             }
         }
     }

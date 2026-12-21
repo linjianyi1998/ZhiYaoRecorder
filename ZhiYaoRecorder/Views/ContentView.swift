@@ -81,5 +81,8 @@ struct ContentView: View {
                 }
             }
         }
+        .onAppear {
+            auth.authenticate { _, _ in }
+        }
     }
 }

@@ -505,7 +505,23 @@ struct LocalStorageSettingsView: View {
             }
             Section("存储策略") {
                 StyledToggleRow(icon: "trash.circle", color: .orange, title: "使用回收站", isOn: $store.settings.useRecycleBin)
-                StyledToggleRow(icon: "icloud", color: .blue, title: "通过 iCloud 备份", isOn: $store.settings.iCloudBackup)
+                StyledToggleRow(
+                    icon: "icloud",
+                    color: .blue,
+                    title: "通过 iCloud 备份",
+                    isOn: Binding(
+                        get: { store.settings.iCloudBackup },
+                        set: { newVal in
+                            if newVal && FileManager.default.ubiquityIdentityToken == nil {
+                                store.settings.iCloudBackup = false
+                                store.showToast("当前设备未登录 iCloud 或未启用 iCloud Drive")
+                            } else {
+                                store.settings.iCloudBackup = newVal
+                                store.showToast(newVal ? "已开启 iCloud 备份标记" : "已关闭 iCloud 备份")
+                            }
+                        }
+                    )
+                )
                 StyledToggleRow(icon: "clock.badge.xmark", color: .red, title: "删除过期录音", isOn: $store.settings.deleteExpiredRecordings)
                 if store.settings.deleteExpiredRecordings {
                     Stepper("保留天数：\(store.settings.expireDays) 天", value: $store.settings.expireDays, in: 1...365)
@@ -709,8 +725,36 @@ struct AdvancedSettingsView: View {
     var body: some View {
         Form {
             Section("安全与守护") {
-                StyledToggleRow(icon: "arrow.clockwise", color: .blue, title: "启动时检查更新", isOn: $store.settings.checkUpdatesOnLaunch)
-                StyledToggleRow(icon: "faceid", color: .green, title: "启用面容 ID", subtitle: "打开应用时验证身份", isOn: $store.settings.enableFaceID)
+                StyledToggleRow(icon: "arrow.clockwise", color: .blue, title: "启动时检查更新", subtitle: "自动查询 GitHub 最新 Release", isOn: $store.settings.checkUpdatesOnLaunch)
+                StyledActionRow(icon: "arrow.down.circle", color: .teal, title: "立即检查更新") {
+                    store.checkForUpdates(silent: false)
+                }
+                StyledToggleRow(
+                    icon: "faceid",
+                    color: .green,
+                    title: "启用面容 ID",
+                    subtitle: "打开与切回前台时锁定应用",
+                    isOn: Binding(
+                        get: { store.settings.enableFaceID },
+                        set: { newVal in
+                            if newVal {
+                                AuthService.shared.authenticate(reason: "验证身份以开启面容 ID 应用锁") { ok, err in
+                                    if ok {
+                                        store.settings.enableFaceID = true
+                                        store.showToast("已启用 \(AuthService.shared.biometryDisplayName) 应用锁")
+                                    } else {
+                                        store.settings.enableFaceID = false
+                                        store.showToast(err ?? "验证未通过，未开启")
+                                    }
+                                }
+                            } else {
+                                store.settings.enableFaceID = false
+                                AuthService.shared.isLocked = false
+                                store.showToast("已关闭面容 ID 应用锁")
+                            }
+                        }
+                    )
+                )
                 StyledToggleRow(icon: "shield.lefthalf.filled", color: .orange, title: "启动守护", isOn: $store.settings.enableLaunchDaemon)
             }
             Section("排查与维护") {

@@ -50,34 +50,41 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v2.7.0_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v2.8.0_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           if [ -f "Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget" ]; then
             ldid -SZhiYaoWidget/ZhiYaoWidget.entitlements Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget
           fi
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v2.7.0_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v2.7.0_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v2.8.0_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v2.8.0_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v2.7.0_TrollStore
-          path: ZhiYaoRecorder_v2.7.0_TrollStore.ipa
+          name: ZhiYaoRecorder_v2.8.0_TrollStore
+          path: ZhiYaoRecorder_v2.8.0_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.7.0
-          name: 知遥录音 v2.7.0 (全部 13 个设置详情页 UI 统一升级)
+          tag_name: v2.8.0
+          name: 知遥录音 v2.8.0 (修复面容 ID + 全面接通未生效功能)
           body: |
-            ## 知遥录音 v2.7.0
+            ## 知遥录音 v2.8.0
 
-            - **全部 13 个设置详情页** 统一接入 `AppBackgroundView` 渐变背景与 `.inline` 清爽居中标题
-            - 全新封装 `MiniBadgeIcon`、`StyledToggleRow`、`StyledStatusRow`、`StyledActionRow` 组件，为所有开关、状态、按钮配上彩色圆角 SF Symbol 徽章与说明副标题，与设置首页视觉完全一致
+            - **彻底修复面容 ID 应用锁**：开启瞬间立即发起验证；App 切到后台自动上锁，切回前台与锁屏遮罩出现时自动弹出 Face ID / 密码解锁
+            - **全面接通此前未生效的功能**：
+              - 播放录音警告音（系统提示音 `1113`）
+              - 静默模式（屏蔽声音提示与开始/结束横幅）
+              - 悬浮球长按动作（真实按设置切换：打开实时字幕 / 开始停止录音 / 无动作）
+              - 显示联系人头像（圆形首字头像徽章）
+              - 结束时启动应用（`zhiyaorecorder://open`）
+              - 启动时检查更新 & 手动「立即检查更新」（真实请求 GitHub Releases API）
+              - 通过 iCloud 备份（真实检测本机 iCloud 登录态）
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v2.7.0_TrollStore.ipa
+          files: ZhiYaoRecorder_v2.8.0_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

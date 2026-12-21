@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct ZhiYaoRecorderApp: App {
+    @Environment(\.scenePhase) private var scenePhase
     @StateObject private var store = RecordingStore.shared
     @StateObject private var audio = AudioService.shared
     @StateObject private var caption = SpeechCaptionService.shared
@@ -19,6 +20,24 @@ struct ZhiYaoRecorderApp: App {
                 .preferredColorScheme(store.settings.appearanceMode.colorScheme)
                 .onOpenURL { url in
                     handleURL(url)
+                }
+                .onChange(of: scenePhase) { newPhase in
+                    switch newPhase {
+                    case .background:
+                        if store.settings.enableFaceID {
+                            auth.isLocked = true
+                        }
+                    case .active:
+                        if store.settings.enableFaceID && auth.isLocked {
+                            auth.authenticate { ok, err in
+                                if !ok, let err = err {
+                                    store.showToast(err)
+                                }
+                            }
+                        }
+                    default:
+                        break
+                    }
                 }
         }
     }
