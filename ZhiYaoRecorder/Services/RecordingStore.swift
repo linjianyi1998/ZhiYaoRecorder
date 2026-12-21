@@ -38,6 +38,37 @@ final class RecordingStore: ObservableObject {
             AuthService.shared.isLocked = true
         }
         setupCallMonitor()
+        setupDarwinBridge()
+    }
+
+    private func setupDarwinBridge() {
+        let bridge = DarwinNotifyBridge.shared
+        bridge.onCommand = { [weak self] name in
+            guard let self = self else { return }
+            switch name {
+            case DarwinNotifyBridge.cmdStart:
+                if !self.audio.isRecording {
+                    self.startNewRecording(source: .memo)
+                }
+            case DarwinNotifyBridge.cmdStop:
+                if self.audio.isRecording {
+                    self.stopCurrentRecording()
+                }
+            case DarwinNotifyBridge.cmdToggle:
+                if self.audio.isRecording {
+                    self.stopCurrentRecording()
+                } else {
+                    self.startNewRecording(source: .memo)
+                }
+            case DarwinNotifyBridge.trWeChatUpdate:
+                if self.settings.wechatCallAssistant && self.settings.autoRecord && !self.audio.isRecording {
+                    self.startNewRecording(source: .wechat, title: "微信通话")
+                }
+            default:
+                break
+            }
+        }
+        bridge.startObserving()
     }
 
     private var activeCallRecordingSource: RecordingSource = .memo
@@ -302,6 +333,8 @@ final class RecordingStore: ObservableObject {
                 if self.settings.liveCaptionEnabled && self.settings.appAllowLiveCaption {
                     SpeechCaptionService.shared.startLiveCaption(staySeconds: self.settings.captionStaySeconds)
                 }
+                DarwinNotifyBridge.shared.post(DarwinNotifyBridge.notifyDidStart)
+                DiagnosticLog.shared.add("开始录音: \(source.displayName) (\(ext.uppercased()))")
                 self.showToast("开始录音 · \(ext.uppercased())")
             case .failure(let error):
                 self.showToast(error.localizedDescription)
@@ -351,6 +384,8 @@ final class RecordingStore: ObservableObject {
                 badgeCount: self.settings.showBadge ? 0 : nil
             )
         }
+        DarwinNotifyBridge.shared.post(DarwinNotifyBridge.notifyDidStop)
+        DiagnosticLog.shared.add("保存录音: \(item.title) (\(item.formattedDuration))")
         showToast("已保存录音（\(item.formattedDuration)）")
     }
 

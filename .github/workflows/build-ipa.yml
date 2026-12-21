@@ -50,32 +50,31 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v2.1.0_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v2.2.0_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v2.1.0_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v2.1.0_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v2.2.0_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v2.2.0_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v2.1.0_TrollStore
-          path: ZhiYaoRecorder_v2.1.0_TrollStore.ipa
+          name: ZhiYaoRecorder_v2.2.0_TrollStore
+          path: ZhiYaoRecorder_v2.2.0_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.1.0
-          name: 知遥录音 v2.1.0 (共享 TRApp 录音目录)
+          tag_name: v2.2.0
+          name: 知遥录音 v2.2.0 (跨进程通知总线 + 真机诊断)
           body: |
-            ## 知遥录音 v2.1.0 · 共享 TRApp 本地录音目录
+            ## 知遥录音 v2.2.0
 
-            - 新增文件读写 exceptions，直接读写 TRApp (TrollRecorder) 默认目录：`/var/mobile/Media/DCIM/TrollRecorder`（兼容 `/var/mobile/Media/TrollRecorder`）
-            - 启动时自动扫描并加载目录中已有的全部录音文件（`m4a/wav/caf/mp3/aac/flac/ogg`），不破坏原文件
-            - 「录音」右上角菜单与「本地存储」设置页新增手动「扫描 TRApp 历史录音」入口与当前路径显示
+            - 新增 `DarwinNotifyBridge` 跨进程控制与状态通知总线（响应 `com.zhiyao.recorder.command.recording.*`，兼容监听微信桥接状态通知）
+            - 新增 `DiagnosticLog` 与「高级选项 → 真机诊断与日志」面板，实时查看 TRApp 目录可写状态、麦克风/语音识别权限、通话事件与跨进程通知，支持一键复制日志
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v2.1.0_TrollStore.ipa
+          files: ZhiYaoRecorder_v2.2.0_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

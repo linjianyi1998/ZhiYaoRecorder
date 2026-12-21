@@ -405,6 +405,11 @@ struct AdvancedSettingsView: View {
                 Toggle("启用面容 ID", isOn: $store.settings.enableFaceID)
                 Toggle("启动守护", isOn: $store.settings.enableLaunchDaemon)
             }
+            Section("排查与跨进程调试") {
+                NavigationLink("真机诊断与日志") {
+                    DiagnosticsView()
+                }
+            }
             Section("TrollStore 环境说明") {
                 Text("本应用专为 iOS 16+ / TrollStore 免签安装构建，使用 ldid 注入 entitlements，无需 Apple 开发者证书签名。")
                     .font(.footnote)
