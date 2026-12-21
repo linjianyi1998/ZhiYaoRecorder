@@ -141,17 +141,16 @@ final class AudioQueueTapRecorder {
             if let tap = impl(rawTap, tapInitSel, desc)?.takeRetainedValue() {
                 self.activeTapObject = tap
                 DiagnosticLog.shared.add("ATAudioTap 对象创建成功: \(type(of: tap))")
-                // 尝试常见的 AudioQueue Tap 属性 FourCharCode ('qtap' / 'tapd' / 'taps')
-                let candidates: [(String, UInt32)] = [
-                    ("qtap", 0x71746170),
-                    ("tapd", 0x74617064),
-                    ("taps", 0x74617073)
-                ]
+                // 经 TRCallRecorder ARM64 静态分析确认的真实 AudioQueue 属性码：
+                // 0xbf4c-0xbf58: AudioQueueSetProperty(inAQ, 'qtob' (0x71746f62), &tapObj, 8)
+                let propQTOB: UInt32 = 0x71746f62 // 'qtob'
                 var tapPtr = Unmanaged.passUnretained(tap).toOpaque()
-                for (label, propID) in candidates {
-                    let s = AudioQueueSetProperty(queue, propID, &tapPtr, UInt32(MemoryLayout<UnsafeMutableRawPointer>.size))
-                    DiagnosticLog.shared.add("AQ SetProperty(\(label)) status=\(s)")
-                    if s == noErr { break }
+                let s1 = AudioQueueSetProperty(queue, propQTOB, &tapPtr, 8)
+                DiagnosticLog.shared.add("AQ SetProperty('qtob' &ptr, 8) status=\(s1)")
+                if s1 != noErr {
+                    // 兜底：若需直接传对象指针本身（8 bytes）
+                    let s2 = AudioQueueSetProperty(queue, propQTOB, tapPtr, 8)
+                    DiagnosticLog.shared.add("AQ SetProperty('qtob' ptr, 8) status=\(s2)")
                 }
             }
         }

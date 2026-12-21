@@ -207,7 +207,7 @@ struct SettingsView: View {
             .font(.system(size: 12.5, weight: .medium))
             .foregroundColor(Color.zyPrimary)
 
-            Text("「知遥」倾情献制 · GitHub: linjianyi1998 · v3.3.1 (3302)")
+            Text("「知遥」倾情献制 · GitHub: linjianyi1998 · v3.4.0 (3401)")
                 .font(.system(size: 11.5))
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
