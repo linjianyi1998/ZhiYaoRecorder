@@ -613,7 +613,7 @@ final class RecordingStore: ObservableObject {
             source: source,
             createdAt: Date(),
             duration: result.duration,
-            format: settings.fileFormat.rawValue,
+            format: (result.fileName as NSString).pathExtension.lowercased().isEmpty ? settings.fileFormat.rawValue : (result.fileName as NSString).pathExtension.lowercased(),
             fileName: result.fileName,
             samples: result.samples,
             transcript: captionText,

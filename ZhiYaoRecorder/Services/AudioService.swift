@@ -23,6 +23,7 @@ final class AudioService: NSObject, ObservableObject {
     private var playbackTimer: Timer?
     private var activeFileURL: URL?
     private var activeFileName: String?
+    private var usingAudioQueueFallback: Bool = false
 
     var onPlaybackFinished: (() -> Void)?
 
@@ -89,11 +90,15 @@ final class AudioService: NSObject, ObservableObject {
                 }
 
                 self.stopPlayback()
+                self.usingAudioQueueFallback = false
                 let rec = try AVAudioRecorder(url: url, settings: settings)
                 rec.delegate = self
                 rec.isMeteringEnabled = true
                 rec.prepareToRecord()
                 guard rec.record() else {
+                    if self.startAudioQueueFallback(fileName: fileName, quality: quality, completion: completion) {
+                        return
+                    }
                     completion(.failure(NSError(domain: "ZhiYaoRecorder", code: -2, userInfo: [NSLocalizedDescriptionKey: "启动录音失败"])))
                     return
                 }
@@ -109,9 +114,46 @@ final class AudioService: NSObject, ObservableObject {
                 self.startMeterTimer()
                 completion(.success(url))
             } catch {
+                // 通话中 AVAudioSession.setActive(true) 会报 Session activation failed，
+                // 自动回退到无需激活会话的 AudioQueueNewInput 引擎（利用 CanRecordWithoutSessionActivation）
+                DiagnosticLog.shared.add("AVAudioSession 失败(\(error.localizedDescription))，尝试 AudioQueue 无会话回退")
+                if self.startAudioQueueFallback(fileName: fileName, quality: quality, completion: completion) {
+                    return
+                }
                 completion(.failure(error))
             }
         }
+    }
+
+    private func startAudioQueueFallback(fileName: String, quality: AudioQualityPreset, completion: @escaping (Result<URL, Error>) -> Void) -> Bool {
+        let base = (fileName as NSString).deletingPathExtension
+        let wavName = "\(base).wav"
+        let wavURL = RecordingStore.recordingsDirectory().appendingPathComponent(wavName)
+        self.liveSamples = []
+        self.currentRecordDuration = 0
+        self.currentLevel = 0
+
+        let ok = AudioQueueTapRecorder.shared.start(outputURL: wavURL, sampleRate: min(quality.sampleRate, 44100)) { [weak self] level, elapsed in
+            guard let self = self else { return }
+            self.currentLevel = level
+            self.currentRecordDuration = elapsed
+            self.liveSamples.append(level)
+            if self.liveSamples.count > 600 {
+                self.liveSamples.removeFirst(self.liveSamples.count - 600)
+            }
+        }
+        if ok {
+            self.usingAudioQueueFallback = true
+            self.activeFileURL = wavURL
+            self.activeFileName = wavName
+            self.isRecording = true
+            self.isPaused = false
+            DiagnosticLog.shared.add("AudioQueue 无会话通话录音已启动: \(wavName)")
+            completion(.success(wavURL))
+            return true
+        }
+        DiagnosticLog.shared.add("AudioQueue 无会话回退同样启动失败")
+        return false
     }
 
     func togglePauseRecording() {
@@ -126,6 +168,18 @@ final class AudioService: NSObject, ObservableObject {
     }
 
     func stopRecording() -> (url: URL, fileName: String, duration: TimeInterval, samples: [Float])? {
+        if usingAudioQueueFallback, let url = activeFileURL, let name = activeFileName {
+            let res = AudioQueueTapRecorder.shared.stop()
+            usingAudioQueueFallback = false
+            activeFileURL = nil
+            activeFileName = nil
+            isRecording = false
+            isPaused = false
+            currentLevel = 0
+            currentRecordDuration = 0
+            return (url, name, max(res.duration, 0.1), res.samples)
+        }
+
         guard let rec = recorder, let url = activeFileURL, let name = activeFileName else {
             return nil
         }

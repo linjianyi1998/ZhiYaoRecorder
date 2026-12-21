@@ -50,35 +50,34 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v3.1.1_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v3.2.0_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           if [ -f "Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget" ]; then
             ldid -SZhiYaoWidget/ZhiYaoWidget.entitlements Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget
           fi
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v3.1.1_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v3.1.1_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v3.2.0_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v3.2.0_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v3.1.1_TrollStore
-          path: ZhiYaoRecorder_v3.1.1_TrollStore.ipa
+          name: ZhiYaoRecorder_v3.2.0_TrollStore
+          path: ZhiYaoRecorder_v3.2.0_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.1.1
-          name: 知遥录音 v3.1.1 (强制 flush 悬浮球 + 修复通话录音会话冲突)
+          tag_name: v3.2.0
+          name: 知遥录音 v3.2.0 (突破 Session activation failed · AudioQueue 无会话通话录音)
           body: |
-            ## 知遥录音 v3.1.1
+            ## 知遥录音 v3.2.0
 
-            - `GlobalHUDController.show()/hide()` 新增 `CATransaction.flush()` 与 `layer.opacity`，确保后台拨号时立即提交帧到 SpringBoard 显示悬浮球
-            - 移除通话录音会话中与听筒冲突的 `.defaultToSpeaker`，保留 `[.allowBluetooth, .mixWithOthers]`
-            - 将通话接通触发状态与 `AVAudioRecorder` 启动失败原因完整写入诊断日志，便于真机精准定位
+            - **突破 `Session activation failed`**：通话中 `AVAudioSession.setActive(true)` 被系统拒绝时，自动无缝回退到 `AudioQueueNewInput` 无会话采集引擎（借助 TrollStore `CanRecordWithoutSessionActivation` entitlement 直接在通话中录制保存 WAV 与真实波形）
+            - 完整记录 `AVAudioSession` → `AudioQueue` 切换与保存日志
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v3.1.1_TrollStore.ipa
+          files: ZhiYaoRecorder_v3.2.0_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
