@@ -1,5 +1,134 @@
 import SwiftUI
 
+// MARK: - 详情页统一视觉规范修饰器
+private struct ZYDetailFormModifier: ViewModifier {
+    let style: BackgroundStyle
+    let title: String
+
+    func body(content: Content) -> some View {
+        ZStack {
+            AppBackgroundView(style: style)
+            content
+                .scrollContentBackground(.hidden)
+                .tint(Color.zyPrimary)
+                .environment(\.defaultMinListRowHeight, 44)
+        }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
+}
+
+private extension View {
+    func zyDetailForm(title: String, style: BackgroundStyle) -> some View {
+        modifier(ZYDetailFormModifier(style: style, title: title))
+    }
+}
+
+// MARK: - 精致图标徽章
+private struct MiniBadgeIcon: View {
+    let systemName: String
+    let color: Color
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                .fill(color.opacity(0.14))
+            Image(systemName: systemName)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(color)
+        }
+        .frame(width: 26, height: 26)
+    }
+}
+
+// MARK: - 统一开关行
+private struct StyledToggleRow: View {
+    let icon: String
+    let color: Color
+    let title: String
+    var subtitle: String? = nil
+    @Binding var isOn: Bool
+
+    var body: some View {
+        Toggle(isOn: $isOn) {
+            HStack(spacing: 10) {
+                MiniBadgeIcon(systemName: icon, color: color)
+                VStack(alignment: .leading, spacing: 1.5) {
+                    Text(title)
+                        .font(.system(size: 14.5, weight: .medium))
+                        .foregroundColor(.primary)
+                    if let subtitle = subtitle, !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// MARK: - 统一状态行
+private struct StyledStatusRow: View {
+    let icon: String
+    let color: Color
+    let title: String
+    let value: String
+    var valueColor: Color = .secondary
+
+    var body: some View {
+        HStack(spacing: 10) {
+            MiniBadgeIcon(systemName: icon, color: color)
+            Text(title)
+                .font(.system(size: 14.5, weight: .medium))
+                .foregroundColor(.primary)
+            Spacer()
+            Text(value)
+                .font(.system(size: 13, weight: .medium))
+                .foregroundColor(valueColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+        }
+        .padding(.vertical, 2)
+    }
+}
+
+// MARK: - 统一操作按钮行
+private struct StyledActionRow: View {
+    let icon: String
+    let color: Color
+    let title: String
+    var subtitle: String? = nil
+    var destructive: Bool = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                MiniBadgeIcon(systemName: icon, color: destructive ? .red : color)
+                VStack(alignment: .leading, spacing: 1.5) {
+                    Text(title)
+                        .font(.system(size: 14.5, weight: .medium))
+                        .foregroundColor(destructive ? .red : Color.zyPrimary)
+                    if let subtitle = subtitle, !subtitle.isEmpty {
+                        Text(subtitle)
+                            .font(.system(size: 11))
+                            .foregroundColor(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundColor(.secondary.opacity(0.45))
+            }
+            .padding(.vertical, 2)
+        }
+    }
+}
+
 // 1. 通话录音
 struct CallRecordingSettingsView: View {
     @EnvironmentObject var store: RecordingStore
@@ -9,23 +138,23 @@ struct CallRecordingSettingsView: View {
 
     var body: some View {
         Form {
-            Section("通话监听状态") {
-                LabeledContent("监听状态", value: callMonitor.statusDescription)
+            Section("运行状态") {
+                StyledStatusRow(icon: "dot.radiowaves.left.and.right", color: .green, title: "监听状态", value: callMonitor.statusDescription, valueColor: .green)
                 if !callMonitor.currentNumber.isEmpty {
-                    LabeledContent("当前通话", value: callMonitor.currentNumber)
+                    StyledStatusRow(icon: "phone.fill", color: .blue, title: "当前通话", value: callMonitor.currentNumber)
                 }
-                LabeledContent("底层引擎", value: "CallKit + TelephonyUtilities")
-                LabeledContent("音频采集", value: "AVAudioRecorder + AudioQueue")
+                StyledStatusRow(icon: "cpu", color: .indigo, title: "底层引擎", value: "CallKit + TUCallCenter")
+                StyledStatusRow(icon: "waveform", color: .teal, title: "音频采集", value: "AVAudio + AudioQueue")
             }
             Section("录制策略") {
-                Toggle("自动录音", isOn: $store.settings.autoRecord)
-                Toggle("接通时录音", isOn: $store.settings.recordOnAnswer)
-                Toggle("快速录音", isOn: $store.settings.quickRecord)
-                Toggle("播放录音警告", isOn: $store.settings.playRecordWarning)
+                StyledToggleRow(icon: "record.circle", color: .red, title: "自动录音", subtitle: "来去电时自动启动录制", isOn: $store.settings.autoRecord)
+                StyledToggleRow(icon: "phone.connection", color: .green, title: "接通时录音", subtitle: "仅在对方接通后开始", isOn: $store.settings.recordOnAnswer)
+                StyledToggleRow(icon: "bolt.circle", color: .orange, title: "快速录音", subtitle: "缩短启动响应延迟", isOn: $store.settings.quickRecord)
+                StyledToggleRow(icon: "speaker.wave.2", color: .purple, title: "播放录音警告", subtitle: "开始时播放提示音", isOn: $store.settings.playRecordWarning)
             }
-            Section("AudioQueue 低层引擎真机测试") {
-                LabeledContent("测试状态", value: aqStatus)
-                Button(aqTesting ? "停止 AudioQueue 测试并保存" : "启动 AudioQueue WAV 采集测试") {
+            Section("低层引擎真机测试") {
+                StyledStatusRow(icon: "gauge.medium", color: .blue, title: "测试状态", value: aqStatus)
+                StyledActionRow(icon: aqTesting ? "stop.fill" : "play.fill", color: aqTesting ? .red : .blue, title: aqTesting ? "停止 AudioQueue 测试并保存" : "启动 AudioQueue WAV 采集测试", subtitle: "测试低层 PCM/WAV 采集链路") {
                     if aqTesting {
                         let res = AudioQueueTapRecorder.shared.stop()
                         aqTesting = false
@@ -42,46 +171,47 @@ struct CallRecordingSettingsView: View {
                             aqTesting = true
                             DiagnosticLog.shared.add("AudioQueue 测试启动成功: \(name)")
                         } else {
-                            aqStatus = "启动失败（详见诊断日志）"
+                            aqStatus = "启动失败"
                             DiagnosticLog.shared.add("AudioQueue 测试启动失败")
                         }
                     }
                 }
-                Button("模拟微信通话触发测试") {
+                StyledActionRow(icon: "bubble.left.and.bubble.right.fill", color: .green, title: "模拟微信通话触发测试", subtitle: "发送桥接通知验证自动开录") {
                     DarwinNotifyBridge.shared.post(DarwinNotifyBridge.trWeChatUpdate)
                     store.showToast("已发送微信桥接测试通知")
                 }
             }
-            Section("权限说明") {
-                Text("v2.4.0 已内置桌面「知遥小组件」(WidgetKit)，可在桌面长按添加快速开始/停止录音。电话/Telegram 走 CallKit 自动检测，微信通话可由跨进程桥接通知自动联动。")
-                    .font(.footnote)
+            Section {
+                Text("已内置桌面「知遥小组件」(WidgetKit)，长按桌面即可添加一键开始/停止录音。")
+                    .font(.system(size: 12))
                     .foregroundColor(.secondary)
             }
         }
-        .navigationTitle("通话录音")
+        .zyDetailForm(title: "通话录音", style: store.settings.backgroundStyle)
     }
 }
 
 // 2. 通知与提醒
 struct NotificationSettingsView: View {
     @EnvironmentObject var store: RecordingStore
+
     var body: some View {
         Form {
             Section("提醒与触感") {
-                Toggle("开始时提醒", isOn: $store.settings.notifyOnStart)
-                Toggle("结束时提醒", isOn: $store.settings.notifyOnEnd)
-                Toggle("触感反馈", isOn: $store.settings.hapticFeedback)
+                StyledToggleRow(icon: "play.circle", color: .blue, title: "开始时提醒", subtitle: "开始录音时触发提示", isOn: $store.settings.notifyOnStart)
+                StyledToggleRow(icon: "stop.circle", color: .orange, title: "结束时提醒", subtitle: "保存录音时触发提示", isOn: $store.settings.notifyOnEnd)
+                StyledToggleRow(icon: "hand.tap", color: .purple, title: "触感反馈", subtitle: "启停时伴随轻柔震动", isOn: $store.settings.hapticFeedback)
             }
             Section("系统通知") {
-                Toggle("显示开始通知", isOn: $store.settings.showStartBanner)
-                Toggle("显示结束通知", isOn: $store.settings.showEndBanner)
-                Toggle("显示有声通知", isOn: $store.settings.soundNotification)
-                Toggle("显示通知角标", isOn: $store.settings.showBadge)
-                Toggle("显示通知详情", isOn: $store.settings.showNotificationDetail)
-                Toggle("结束时启动应用", isOn: $store.settings.openAppOnEnd)
+                StyledToggleRow(icon: "bell.badge", color: .red, title: "显示开始通知", isOn: $store.settings.showStartBanner)
+                StyledToggleRow(icon: "checkmark.bubble", color: .green, title: "显示结束通知", isOn: $store.settings.showEndBanner)
+                StyledToggleRow(icon: "speaker.wave.1", color: .teal, title: "显示有声通知", isOn: $store.settings.soundNotification)
+                StyledToggleRow(icon: "app.badge", color: .red, title: "显示通知角标", isOn: $store.settings.showBadge)
+                StyledToggleRow(icon: "text.bubble", color: .indigo, title: "显示通知详情", isOn: $store.settings.showNotificationDetail)
+                StyledToggleRow(icon: "arrow.up.forward.app", color: .blue, title: "结束时启动应用", isOn: $store.settings.openAppOnEnd)
             }
-            Section {
-                Button("立即测试通知与触感") {
+            Section("快捷测试") {
+                StyledActionRow(icon: "bell.and.waves.left.and.right", color: .blue, title: "立即测试通知与触感", subtitle: "触发一次横幅与震动反馈") {
                     NotificationHapticsService.shared.requestAuthorization()
                     if store.settings.hapticFeedback {
                         NotificationHapticsService.shared.notify(.success)
@@ -94,17 +224,17 @@ struct NotificationSettingsView: View {
                     )
                     store.showToast("已发送测试通知与震动")
                 }
-                Button("申请通知权限") {
+                StyledActionRow(icon: "lock.open", color: .green, title: "申请通知权限") {
                     NotificationHapticsService.shared.requestAuthorization()
                     store.showToast("已请求系统通知权限")
                 }
-                Button("清除应用角标") {
+                StyledActionRow(icon: "xmark.circle", color: .orange, title: "清除应用角标") {
                     NotificationHapticsService.shared.clearBadge()
                     store.showToast("角标已清除")
                 }
             }
         }
-        .navigationTitle("通知与提醒")
+        .zyDetailForm(title: "通知与提醒", style: store.settings.backgroundStyle)
     }
 }
 
@@ -116,31 +246,50 @@ struct FloatingBallSettingsView: View {
     var body: some View {
         Form {
             Section("显示与识别") {
-                Toggle("始终显示", isOn: $store.settings.floatingBallAlwaysShow)
-                Toggle("通话场景识别", isOn: $store.settings.floatingBallCallDetect)
-                Toggle("声级计", isOn: $store.settings.floatingBallShowLevelMeter)
-                Toggle("在锁定屏幕显示", isOn: $store.settings.floatingBallShowOnLockScreen)
-                Toggle("截屏时隐藏", isOn: $store.settings.floatingBallHideInScreenshot)
+                StyledToggleRow(icon: "eye", color: .blue, title: "始终显示", subtitle: "在「录音」页面显示悬浮按钮", isOn: $store.settings.floatingBallAlwaysShow)
+                StyledToggleRow(icon: "phone.badge.waveform", color: .green, title: "通话场景识别", isOn: $store.settings.floatingBallCallDetect)
+                StyledToggleRow(icon: "waveform.path.ecg", color: .orange, title: "声级计", subtitle: "录音时随音量呼吸波动", isOn: $store.settings.floatingBallShowLevelMeter)
+                StyledToggleRow(icon: "lock.display", color: .indigo, title: "在锁定屏幕显示", isOn: $store.settings.floatingBallShowOnLockScreen)
+                StyledToggleRow(icon: "eye.slash", color: .gray, title: "截屏时隐藏", isOn: $store.settings.floatingBallHideInScreenshot)
             }
             Section("外观与手势") {
                 Picker("长按动作", selection: $store.settings.floatingBallLongPressAction) {
                     ForEach(actions, id: \.self) { Text($0).tag($0) }
                 }
-                VStack(alignment: .leading) {
-                    Text("悬浮球尺寸：\(Int(store.settings.floatingBallSize)) pt")
-                    Slider(value: $store.settings.floatingBallSize, in: 42...78, step: 1)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        MiniBadgeIcon(systemName: "arrow.up.left.and.arrow.down.right", color: .blue)
+                        Text("悬浮球尺寸")
+                            .font(.system(size: 14.5, weight: .medium))
+                        Spacer()
+                        Text("\(Int(store.settings.floatingBallSize)) pt")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(Color.zyPrimary)
+                    }
+                    Slider(value: $store.settings.floatingBallSize, in: 38...72, step: 1)
                 }
-                VStack(alignment: .leading) {
-                    Text(String(format: "闲置透明度：%.0f%%", store.settings.floatingBallIdleOpacity * 100))
+                .padding(.vertical, 3)
+
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        MiniBadgeIcon(systemName: "circle.lefthalf.filled", color: .purple)
+                        Text("闲置透明度")
+                            .font(.system(size: 14.5, weight: .medium))
+                        Spacer()
+                        Text(String(format: "%.0f%%", store.settings.floatingBallIdleOpacity * 100))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(Color.zyPrimary)
+                    }
                     Slider(value: $store.settings.floatingBallIdleOpacity, in: 0.35...1.0, step: 0.05)
                 }
+                .padding(.vertical, 3)
             }
         }
-        .navigationTitle("悬浮球")
+        .zyDetailForm(title: "悬浮球", style: store.settings.backgroundStyle)
     }
 }
 
-// 4. 实时字幕（免费）
+// 4. 实时字幕
 struct LiveCaptionSettingsView: View {
     @EnvironmentObject var store: RecordingStore
     @EnvironmentObject var caption: SpeechCaptionService
@@ -149,8 +298,8 @@ struct LiveCaptionSettingsView: View {
     var body: some View {
         Form {
             Section("字幕开关（全部免费）") {
-                Toggle("启用实时字幕", isOn: $store.settings.liveCaptionEnabled)
-                Button(caption.isListening ? "停止实时字幕测试" : "立即开启实时字幕测试") {
+                StyledToggleRow(icon: "captions.bubble", color: .indigo, title: "启用实时字幕", subtitle: "录音时实时显示中文识别文字", isOn: $store.settings.liveCaptionEnabled)
+                StyledActionRow(icon: caption.isListening ? "stop.fill" : "mic.fill", color: caption.isListening ? .red : .indigo, title: caption.isListening ? "停止实时字幕测试" : "立即开启实时字幕测试") {
                     if caption.isListening {
                         caption.stopLiveCaption()
                     } else {
@@ -159,26 +308,44 @@ struct LiveCaptionSettingsView: View {
                 }
                 if !caption.statusMessage.isEmpty {
                     Text(caption.statusMessage)
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .foregroundColor(.secondary)
                 }
             }
-            Section("字幕样式") {
-                VStack(alignment: .leading) {
-                    Text("字体尺寸：\(Int(store.settings.captionFontSize)) pt")
+            Section("样式调节") {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        MiniBadgeIcon(systemName: "textformat.size", color: .blue)
+                        Text("字体尺寸")
+                            .font(.system(size: 14.5, weight: .medium))
+                        Spacer()
+                        Text("\(Int(store.settings.captionFontSize)) pt")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(Color.zyPrimary)
+                    }
                     Slider(value: $store.settings.captionFontSize, in: 12...28, step: 1)
                 }
+                .padding(.vertical, 3)
                 Stepper("显示行数：\(store.settings.captionMaxLines) 行", value: $store.settings.captionMaxLines, in: 1...6)
-                VStack(alignment: .leading) {
-                    Text(String(format: "停留时长：%.0f 秒", store.settings.captionStaySeconds))
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        MiniBadgeIcon(systemName: "timer", color: .orange)
+                        Text("停留时长")
+                            .font(.system(size: 14.5, weight: .medium))
+                        Spacer()
+                        Text(String(format: "%.0f 秒", store.settings.captionStaySeconds))
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundColor(Color.zyPrimary)
+                    }
                     Slider(value: $store.settings.captionStaySeconds, in: 1...15, step: 1)
                 }
+                .padding(.vertical, 3)
                 Picker("调节样式", selection: $store.settings.captionStyle) {
                     ForEach(styles, id: \.self) { Text($0).tag($0) }
                 }
-                Toggle("截屏时隐藏", isOn: $store.settings.captionHideInScreenshot)
+                StyledToggleRow(icon: "eye.slash", color: .gray, title: "截屏时隐藏", isOn: $store.settings.captionHideInScreenshot)
             }
-            Section("字幕样式预览") {
+            Section("效果预览") {
                 Text("知遥录音实时字幕效果预览：今天下午三点开会。")
                     .font(.system(size: store.settings.captionFontSize, weight: .medium))
                     .lineLimit(store.settings.captionMaxLines)
@@ -189,9 +356,10 @@ struct LiveCaptionSettingsView: View {
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(store.settings.captionStyle == "纯净白底" ? Color.white : Color.black.opacity(0.78))
                     )
+                    .listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12))
             }
         }
-        .navigationTitle("实时字幕")
+        .zyDetailForm(title: "实时字幕", style: store.settings.backgroundStyle)
     }
 }
 
@@ -201,17 +369,18 @@ struct AppIntegrationSettingsView: View {
     var body: some View {
         Form {
             Section("权限与联动") {
-                Toggle("允许自动录音", isOn: $store.settings.appAllowAutoRecord)
-                Toggle("允许唤醒悬浮球", isOn: $store.settings.appAllowFloatingBall)
-                Toggle("允许实时字幕", isOn: $store.settings.appAllowLiveCaption)
+                StyledToggleRow(icon: "mic.badge.plus", color: .blue, title: "允许自动录音", isOn: $store.settings.appAllowAutoRecord)
+                StyledToggleRow(icon: "smallcircle.filled.circle", color: .teal, title: "允许唤醒悬浮球", isOn: $store.settings.appAllowFloatingBall)
+                StyledToggleRow(icon: "captions.bubble", color: .indigo, title: "允许实时字幕", isOn: $store.settings.appAllowLiveCaption)
             }
             Section("号码与助理规则") {
-                Toggle("所有陌生号码录音", isOn: $store.settings.recordAllUnknownNumbers)
-                Toggle("微信通话助理", isOn: $store.settings.wechatCallAssistant)
+                StyledToggleRow(icon: "person.crop.circle.badge.questionmark", color: .orange, title: "所有陌生号码录音", isOn: $store.settings.recordAllUnknownNumbers)
+                StyledToggleRow(icon: "bubble.left.and.bubble.right.fill", color: .green, title: "微信通话助理", subtitle: "兼容微信桥接通知联动", isOn: $store.settings.wechatCallAssistant)
                 TextField("联系人例外（逗号分隔）", text: $store.settings.contactExceptions)
+                    .font(.system(size: 14))
             }
         }
-        .navigationTitle("应用程序")
+        .zyDetailForm(title: "应用程序", style: store.settings.backgroundStyle)
     }
 }
 
@@ -222,7 +391,7 @@ struct AppearanceSettingsView: View {
 
     var body: some View {
         Form {
-            Section("主题") {
+            Section("主题风格") {
                 Picker("背景样式", selection: $store.settings.backgroundStyle) {
                     ForEach(BackgroundStyle.allCases) { Text($0.rawValue).tag($0) }
                 }
@@ -234,13 +403,13 @@ struct AppearanceSettingsView: View {
                 }
             }
             Section("列表展示") {
-                Toggle("显示联系人姓名", isOn: $store.settings.showContactName)
-                Toggle("显示联系人头像", isOn: $store.settings.showContactAvatar)
-                Toggle("显示大图标", isOn: $store.settings.showLargeIcon)
-                Toggle("显示波形预览", isOn: $store.settings.showWaveformPreview)
+                StyledToggleRow(icon: "person.text.rectangle", color: .blue, title: "显示联系人姓名", isOn: $store.settings.showContactName)
+                StyledToggleRow(icon: "person.circle", color: .teal, title: "显示联系人头像", isOn: $store.settings.showContactAvatar)
+                StyledToggleRow(icon: "square.grid.2x2", color: .orange, title: "显示大图标", isOn: $store.settings.showLargeIcon)
+                StyledToggleRow(icon: "waveform", color: .indigo, title: "显示波形预览", isOn: $store.settings.showWaveformPreview)
             }
         }
-        .navigationTitle("显示与外观")
+        .zyDetailForm(title: "显示与外观", style: store.settings.backgroundStyle)
     }
 }
 
@@ -250,29 +419,29 @@ struct LocationSettingsView: View {
     var body: some View {
         Form {
             Section("定位选项") {
-                Toggle("录音定位", isOn: $store.settings.recordLocation)
-                Toggle("处理位置变化", isOn: $store.settings.handleLocationChanges)
-                Toggle("逆地理编码", isOn: $store.settings.reverseGeocode)
+                StyledToggleRow(icon: "location", color: .blue, title: "录音定位", subtitle: "在录音时附加地理标签", isOn: $store.settings.recordLocation)
+                StyledToggleRow(icon: "figure.walk", color: .green, title: "处理位置变化", isOn: $store.settings.handleLocationChanges)
+                StyledToggleRow(icon: "map", color: .orange, title: "逆地理编码", subtitle: "将坐标转为中文地址", isOn: $store.settings.reverseGeocode)
             }
-            Section {
-                Button("测试获取当前位置") {
+            Section("定位测试与缓存") {
+                StyledActionRow(icon: "location.circle", color: .blue, title: "测试获取当前位置") {
                     LocationService.shared.requestAndFetch(reverseGeocode: store.settings.reverseGeocode)
                     store.showToast("正在定位...")
                 }
                 if !LocationService.shared.lastLocationText.isEmpty {
-                    LabeledContent("最近位置", value: LocationService.shared.lastLocationText)
-                    Button("清除位置缓存", role: .destructive) {
+                    StyledStatusRow(icon: "mappin.and.ellipse", color: .red, title: "最近位置", value: LocationService.shared.lastLocationText)
+                    StyledActionRow(icon: "trash", color: .red, title: "清除位置缓存", destructive: true) {
                         LocationService.shared.lastLocationText = ""
                         store.showToast("已清除位置缓存")
                     }
                 }
             }
         }
-        .navigationTitle("位置服务")
+        .zyDetailForm(title: "位置服务", style: store.settings.backgroundStyle)
     }
 }
 
-// 8. 内容共享（内置真实 HTTP/WebDAV 服务）
+// 8. 内容共享
 struct ContentSharingSettingsView: View {
     @EnvironmentObject var store: RecordingStore
     @EnvironmentObject var webdav: WebDAVServer
@@ -282,16 +451,17 @@ struct ContentSharingSettingsView: View {
     var body: some View {
         Form {
             Section("导出选项") {
-                Toggle("导出元数据", isOn: $store.settings.exportMetadata)
-                Toggle("智能云归档", isOn: $store.settings.smartCloudArchive)
-                TextField("自定义导出名称", text: $store.settings.customExportNameTemplate)
-                Button("导出当前元数据 JSON") {
+                StyledToggleRow(icon: "doc.text", color: .blue, title: "导出元数据", isOn: $store.settings.exportMetadata)
+                StyledToggleRow(icon: "icloud.and.arrow.up", color: .teal, title: "智能云归档", isOn: $store.settings.smartCloudArchive)
+                TextField("自定义导出名称模板", text: $store.settings.customExportNameTemplate)
+                    .font(.system(size: 13.5))
+                StyledActionRow(icon: "curlybraces", color: .indigo, title: "导出当前元数据 JSON") {
                     if let url = store.exportMetadataURL() {
                         shareMetaURL = url
                         showShare = true
                     }
                 }
-                Button("导出录音清单 CSV（Excel 可读）") {
+                StyledActionRow(icon: "tablecells", color: .green, title: "导出录音清单 CSV（Excel 可读）") {
                     if let url = store.exportCSVURL() {
                         shareMetaURL = url
                         showShare = true
@@ -299,20 +469,20 @@ struct ContentSharingSettingsView: View {
                 }
             }
             Section("局域网 WebDAV / 浏览器访问") {
-                Toggle("启用 WebDAV 服务器", isOn: $store.settings.enableWebDAVServer)
-                Toggle("从浏览器访问", isOn: $store.settings.allowBrowserAccess)
-                Stepper("端口：\(store.settings.webDAVPort)", value: $store.settings.webDAVPort, in: 1024...65535)
-                LabeledContent("状态", value: webdav.statusText)
+                StyledToggleRow(icon: "network", color: .blue, title: "启用 WebDAV 服务器", isOn: $store.settings.enableWebDAVServer)
+                StyledToggleRow(icon: "safari", color: .teal, title: "从浏览器访问", isOn: $store.settings.allowBrowserAccess)
+                Stepper("服务端口：\(store.settings.webDAVPort)", value: $store.settings.webDAVPort, in: 1024...65535)
+                StyledStatusRow(icon: "bolt.horizontal.circle", color: webdav.isRunning ? .green : .gray, title: "状态", value: webdav.statusText, valueColor: webdav.isRunning ? .green : .secondary)
                 if !webdav.serverURL.isEmpty {
-                    LabeledContent("访问地址", value: webdav.serverURL)
-                    Button("复制访问地址") {
+                    StyledStatusRow(icon: "link", color: .blue, title: "访问地址", value: webdav.serverURL)
+                    StyledActionRow(icon: "doc.on.doc", color: .blue, title: "复制访问地址") {
                         UIPasteboard.general.string = webdav.serverURL
                         store.showToast("已复制：\(webdav.serverURL)")
                     }
                 }
             }
         }
-        .navigationTitle("内容共享")
+        .zyDetailForm(title: "内容共享", style: store.settings.backgroundStyle)
         .sheet(isPresented: $showShare) {
             if let url = shareMetaURL {
                 ShareSheet(items: [url])
@@ -329,38 +499,41 @@ struct LocalStorageSettingsView: View {
     var body: some View {
         Form {
             Section("存储统计") {
-                LabeledContent("有效录音", value: "\(store.activeItems.count) 条")
-                LabeledContent("占用空间", value: store.totalStorageSizeFormatted())
-                LabeledContent("回收站", value: "\(store.trashedItems.count) 条")
+                StyledStatusRow(icon: "waveform.circle", color: .blue, title: "有效录音", value: "\(store.activeItems.count) 条", valueColor: .primary)
+                StyledStatusRow(icon: "internaldrive", color: .indigo, title: "占用空间", value: store.totalStorageSizeFormatted(), valueColor: .primary)
+                StyledStatusRow(icon: "trash", color: .orange, title: "回收站", value: "\(store.trashedItems.count) 条")
             }
             Section("存储策略") {
-                Toggle("使用回收站", isOn: $store.settings.useRecycleBin)
-                Toggle("通过 iCloud 备份", isOn: $store.settings.iCloudBackup)
-                Toggle("删除过期录音", isOn: $store.settings.deleteExpiredRecordings)
+                StyledToggleRow(icon: "trash.circle", color: .orange, title: "使用回收站", isOn: $store.settings.useRecycleBin)
+                StyledToggleRow(icon: "icloud", color: .blue, title: "通过 iCloud 备份", isOn: $store.settings.iCloudBackup)
+                StyledToggleRow(icon: "clock.badge.xmark", color: .red, title: "删除过期录音", isOn: $store.settings.deleteExpiredRecordings)
                 if store.settings.deleteExpiredRecordings {
                     Stepper("保留天数：\(store.settings.expireDays) 天", value: $store.settings.expireDays, in: 1...365)
                 }
             }
-            Section("管理") {
-                Button("打开回收站（\(store.trashedItems.count) 条）") {
+            Section("目录管理") {
+                StyledActionRow(icon: "trash", color: .orange, title: "打开回收站（\(store.trashedItems.count) 条）") {
                     showRecycleBin = true
                 }
-                Button("立即清理过期录音") {
+                StyledActionRow(icon: "arrow.triangle.2.circlepath", color: .green, title: "重新扫描 TRApp 历史录音") {
+                    DispatchQueue.global(qos: .utility).async {
+                        store.scanExistingTRAppRecordings(silent: false)
+                    }
+                }
+                StyledActionRow(icon: "sparkles", color: .blue, title: "立即清理过期录音") {
                     store.purgeExpiredIfNeeded()
                     store.showToast("清理完成")
                 }
             }
-            Section("文件位置（已兼容 TRApp 目录）") {
-                LabeledContent("当前保存路径", value: RecordingStore.isUsingSharedTRAppPath() ? "DCIM/TrollRecorder" : "App Documents")
+            Section("共享路径") {
+                StyledStatusRow(icon: "folder", color: .teal, title: "当前目录", value: RecordingStore.isUsingSharedTRAppPath() ? "DCIM/TrollRecorder" : "App Documents")
                 Text(RecordingStore.recordingsDirectory().path)
-                    .font(.caption2)
+                    .font(.system(size: 11.5, design: .monospaced))
                     .foregroundColor(.secondary)
-                Button("重新扫描 TRApp 历史录音") {
-                    store.scanExistingTRAppRecordings(silent: false)
-                }
+                    .textSelection(.enabled)
             }
         }
-        .navigationTitle("本地存储")
+        .zyDetailForm(title: "本地存储", style: store.settings.backgroundStyle)
     }
 }
 
@@ -381,27 +554,30 @@ struct NetworkStorageSettingsView: View {
                 Picker("服务模式", selection: $store.settings.networkMode) {
                     ForEach(modes, id: \.self) { Text($0).tag($0) }
                 }
-                Toggle("使用蜂窝网络", isOn: $store.settings.useCellularNetwork)
+                StyledToggleRow(icon: "antenna.radiowaves.left.and.right", color: .orange, title: "使用蜂窝网络", isOn: $store.settings.useCellularNetwork)
             }
             Section("远端连接信息") {
                 TextField("服务器地址 (https://...)", text: $store.settings.networkEndpoint)
                     .keyboardType(.URL)
                     .autocapitalization(.none)
+                    .font(.system(size: 14))
                 TextField("用户名", text: $store.settings.networkUsername)
                     .autocapitalization(.none)
+                    .font(.system(size: 14))
                 SecureField("密码 / 应用专用密码", text: $store.settings.networkPassword)
-                Button(isTesting ? "正在测试..." : "测试 WebDAV 连通性") {
+                    .font(.system(size: 14))
+                StyledActionRow(icon: "network.badge.shield.half.filled", color: .blue, title: isTesting ? "正在测试..." : "测试 WebDAV 连通性") {
                     testRemoteWebDAV()
                 }
                 .disabled(isTesting || store.settings.networkEndpoint.trimmingCharacters(in: .whitespaces).isEmpty)
                 if !testResult.isEmpty {
                     Text(testResult)
-                        .font(.caption)
+                        .font(.system(size: 12))
                         .foregroundColor(.secondary)
                 }
             }
         }
-        .navigationTitle("网络存储")
+        .zyDetailForm(title: "网络存储", style: store.settings.backgroundStyle)
     }
 
     private func testRemoteWebDAV() {
@@ -450,8 +626,8 @@ struct PostProcessingSettingsView: View {
                 }
             }
             Section("处理选项") {
-                Toggle("保留所有通道", isOn: $store.settings.keepAllChannels)
-                Toggle("实时编码", isOn: $store.settings.realtimeEncoding)
+                StyledToggleRow(icon: "waveform.path", color: .purple, title: "保留所有通道", isOn: $store.settings.keepAllChannels)
+                StyledToggleRow(icon: "speedometer", color: .teal, title: "实时编码", isOn: $store.settings.realtimeEncoding)
                 let estKBPerMin: Double = {
                     switch store.settings.fileFormat {
                     case .m4a: return Double(store.settings.audioQuality.bitRate) * 60.0 / 8.0 / 1024.0
@@ -459,10 +635,16 @@ struct PostProcessingSettingsView: View {
                     case .caf: return store.settings.audioQuality.sampleRate * 1.3 * 60.0 / 1024.0
                     }
                 }()
-                LabeledContent("预估体积", value: estKBPerMin >= 1024 ? String(format: "%.1f MB/分钟", estKBPerMin / 1024.0) : String(format: "%.0f KB/分钟", estKBPerMin))
+                StyledStatusRow(
+                    icon: "chart.pie",
+                    color: .blue,
+                    title: "预估体积",
+                    value: estKBPerMin >= 1024 ? String(format: "%.1f MB/分钟", estKBPerMin / 1024.0) : String(format: "%.0f KB/分钟", estKBPerMin),
+                    valueColor: Color.zyPrimary
+                )
             }
         }
-        .navigationTitle("后处理与输出")
+        .zyDetailForm(title: "后处理与输出", style: store.settings.backgroundStyle)
     }
 }
 
@@ -474,8 +656,9 @@ struct AutomationSettingsView: View {
     var body: some View {
         Form {
             Section("模式与按键") {
-                Toggle("静默模式", isOn: $store.settings.silentMode)
+                StyledToggleRow(icon: "moon.zzz", color: .indigo, title: "静默模式", isOn: $store.settings.silentMode)
                 TextField("物理按键组合", text: $store.settings.physicalButtonCombo)
+                    .font(.system(size: 14))
             }
             Section("事件动作") {
                 Picker("备份同步结束时", selection: $store.settings.onBackupFinishAction) {
@@ -495,26 +678,26 @@ struct AutomationSettingsView: View {
                 }
             }
             Section("快捷指令 URL Scheme") {
-                Button("复制开始录音：zhiyaorecorder://start") {
+                StyledActionRow(icon: "doc.on.doc", color: .green, title: "开始录音", subtitle: "zhiyaorecorder://start") {
                     UIPasteboard.general.string = "zhiyaorecorder://start"
                     store.showToast("已复制 URL Scheme")
                 }
-                Button("复制停止录音：zhiyaorecorder://stop") {
+                StyledActionRow(icon: "doc.on.doc", color: .red, title: "停止录音", subtitle: "zhiyaorecorder://stop") {
                     UIPasteboard.general.string = "zhiyaorecorder://stop"
                     store.showToast("已复制 URL Scheme")
                 }
-                Button("复制切换录音：zhiyaorecorder://toggle") {
+                StyledActionRow(icon: "doc.on.doc", color: .blue, title: "切换录音", subtitle: "zhiyaorecorder://toggle") {
                     UIPasteboard.general.string = "zhiyaorecorder://toggle"
                     store.showToast("已复制 URL Scheme")
                 }
-                Button("打开系统「快捷指令」App") {
+                StyledActionRow(icon: "arrow.up.right.square", color: .orange, title: "打开系统「快捷指令」App") {
                     if let url = URL(string: "shortcuts://") {
                         UIApplication.shared.open(url)
                     }
                 }
             }
         }
-        .navigationTitle("自动化")
+        .zyDetailForm(title: "自动化", style: store.settings.backgroundStyle)
     }
 }
 
@@ -526,25 +709,37 @@ struct AdvancedSettingsView: View {
     var body: some View {
         Form {
             Section("安全与守护") {
-                Toggle("启动时检查更新", isOn: $store.settings.checkUpdatesOnLaunch)
-                Toggle("启用面容 ID", isOn: $store.settings.enableFaceID)
-                Toggle("启动守护", isOn: $store.settings.enableLaunchDaemon)
+                StyledToggleRow(icon: "arrow.clockwise", color: .blue, title: "启动时检查更新", isOn: $store.settings.checkUpdatesOnLaunch)
+                StyledToggleRow(icon: "faceid", color: .green, title: "启用面容 ID", subtitle: "打开应用时验证身份", isOn: $store.settings.enableFaceID)
+                StyledToggleRow(icon: "shield.lefthalf.filled", color: .orange, title: "启动守护", isOn: $store.settings.enableLaunchDaemon)
             }
-            Section("排查与跨进程调试") {
-                NavigationLink("真机诊断与日志") {
+            Section("排查与维护") {
+                NavigationLink {
                     DiagnosticsView()
+                } label: {
+                    HStack(spacing: 10) {
+                        MiniBadgeIcon(systemName: "ladybug", color: .indigo)
+                        VStack(alignment: .leading, spacing: 1.5) {
+                            Text("真机诊断与日志")
+                                .font(.system(size: 14.5, weight: .medium))
+                            Text("查看目录、权限、事件与跨进程通知")
+                                .font(.system(size: 11))
+                                .foregroundColor(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 2)
                 }
-                Button("恢复全部默认设置", role: .destructive) {
+                StyledActionRow(icon: "arrow.counterclockwise", color: .red, title: "恢复全部默认设置", subtitle: "不会删除任何本地录音文件", destructive: true) {
                     showResetConfirm = true
                 }
             }
-            Section("TrollStore 环境说明") {
+            Section {
                 Text("本应用专为 iOS 16+ / TrollStore 免签安装构建，使用 ldid 注入 entitlements，无需 Apple 开发者证书签名。")
-                    .font(.footnote)
+                    .font(.system(size: 12))
                     .foregroundColor(.secondary)
             }
         }
-        .navigationTitle("高级选项")
+        .zyDetailForm(title: "高级选项", style: store.settings.backgroundStyle)
         .confirmationDialog("确认恢复全部默认设置？", isPresented: $showResetConfirm, titleVisibility: .visible) {
             Button("恢复默认", role: .destructive) {
                 store.resetAllSettings()

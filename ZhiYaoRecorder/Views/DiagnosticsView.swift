@@ -43,6 +43,9 @@ struct DiagnosticsView: View {
                 }
             }
         }
+        .scrollContentBackground(.hidden)
+        .background(AppBackgroundView(style: store.settings.backgroundStyle))
         .navigationTitle("诊断与日志")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }

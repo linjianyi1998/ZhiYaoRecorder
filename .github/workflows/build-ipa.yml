@@ -50,35 +50,34 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v2.6.0_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v2.7.0_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           if [ -f "Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget" ]; then
             ldid -SZhiYaoWidget/ZhiYaoWidget.entitlements Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget
           fi
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v2.6.0_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v2.6.0_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v2.7.0_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v2.7.0_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v2.6.0_TrollStore
-          path: ZhiYaoRecorder_v2.6.0_TrollStore.ipa
+          name: ZhiYaoRecorder_v2.7.0_TrollStore
+          path: ZhiYaoRecorder_v2.7.0_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.6.0
-          name: 知遥录音 v2.6.0 (全新卡片化 UI 美学重构)
+          tag_name: v2.7.0
+          name: 知遥录音 v2.7.0 (全部 13 个设置详情页 UI 统一升级)
           body: |
-            ## 知遥录音 v2.6.0 · 全新界面重构
+            ## 知遥录音 v2.7.0
 
-            - **录音列表**：升级为圆角微阴影卡片式布局，配柔和彩色来源徽章（微信绿 / 来电蓝 / 去电靛蓝 / 备忘琥珀）、纤细雾蓝波形条与清爽圆形播放按钮
-            - **设置页面**：重构为 iOS 分组卡片（核心录制 / 规则与外观 / 共享与存储 / 自动化与系统）+ 彩色圆角 SF Symbol 图标徽章 + 单行精简副标题，层次分明
-            - **悬浮球**：默认位置下移贴近右下角安全区且仅在「录音」页显示，不再遮挡设置箭头与页脚
+            - **全部 13 个设置详情页** 统一接入 `AppBackgroundView` 渐变背景与 `.inline` 清爽居中标题
+            - 全新封装 `MiniBadgeIcon`、`StyledToggleRow`、`StyledStatusRow`、`StyledActionRow` 组件，为所有开关、状态、按钮配上彩色圆角 SF Symbol 徽章与说明副标题，与设置首页视觉完全一致
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v2.6.0_TrollStore.ipa
+          files: ZhiYaoRecorder_v2.7.0_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
