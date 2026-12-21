@@ -66,8 +66,8 @@ struct RecordingsView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .listRowBackground(Color.clear)
-                                .listRowSeparatorTint(Color.primary.opacity(0.08))
-                                .listRowInsets(EdgeInsets(top: 10, leading: 16, bottom: 10, trailing: 16))
+                                .listRowSeparator(.hidden)
+                                .listRowInsets(EdgeInsets(top: 5, leading: 14, bottom: 5, trailing: 14))
                                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                                         Button(role: .destructive) {
                                             store.moveToTrashOrDelete(item)
@@ -241,31 +241,62 @@ struct RecordingsView: View {
             return audio.playbackTime / audio.playbackDuration
         }()
 
-        return VStack(alignment: .leading, spacing: 7) {
-            HStack(alignment: .center, spacing: 7) {
+        return VStack(alignment: .leading, spacing: 9) {
+            HStack(alignment: .center, spacing: 10) {
                 SourceIconView(source: item.source, large: store.settings.showLargeIcon)
 
-                Text(store.settings.showContactName ? item.title : "已隐藏名称")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.primary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.85)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 6) {
+                        Text(store.settings.showContactName ? item.title : "已隐藏名称")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(.primary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.85)
 
-                if item.isSampleDemo {
-                    Text("示例")
-                        .font(.system(size: 9.5, weight: .semibold))
-                        .foregroundColor(.orange)
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1.5)
-                        .background(Capsule().fill(Color.orange.opacity(0.14)))
+                        if item.isSampleDemo {
+                            Text("示例")
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundColor(.orange)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1)
+                                .background(Capsule().fill(Color.orange.opacity(0.14)))
+                        }
+                    }
+
+                    Text("\(item.formattedDate) · \(item.format.uppercased()) · \(item.formattedDuration)")
+                        .font(.system(size: 11.5))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
                 }
 
-                Spacer()
+                Spacer(minLength: 6)
 
-                Text(item.relativeTimeString)
-                    .font(.system(size: 12.5))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
+                VStack(alignment: .trailing, spacing: 5) {
+                    Text(item.relativeTimeString)
+                        .font(.system(size: 11.5))
+                        .foregroundColor(.secondary)
+                        .lineLimit(1)
+
+                    Button {
+                        let url = store.fileURL(for: item)
+                        if item.isSampleDemo || !FileManager.default.fileExists(atPath: url.path) {
+                            store.showToast("音频文件不存在")
+                        } else {
+                            audio.togglePlay(item: item, url: url)
+                        }
+                    } label: {
+                        Image(systemName: isThisPlaying ? "pause.fill" : "play.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundColor(isThisPlaying ? .white : Color.zyPrimary)
+                            .frame(width: 26, height: 26)
+                            .background(
+                                Circle()
+                                    .fill(isThisPlaying ? Color.orange : Color.zyPrimary.opacity(0.12))
+                            )
+                    }
+                    .buttonStyle(.borderless)
+                }
             }
 
             if store.settings.showWaveformPreview {
@@ -278,35 +309,14 @@ struct RecordingsView: View {
                     } : nil
                 )
             }
-
-            HStack(spacing: 6) {
-                Text("\(item.formattedDate) / \(item.format) / \(item.formattedDuration)")
-                    .font(.system(size: 12))
-                    .foregroundColor(.secondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.82)
-                Spacer()
-                Button {
-                    let url = store.fileURL(for: item)
-                    if item.isSampleDemo || !FileManager.default.fileExists(atPath: url.path) {
-                        store.showToast("音频文件不存在")
-                    } else {
-                        audio.togglePlay(item: item, url: url)
-                    }
-                } label: {
-                    HStack(spacing: 3) {
-                        Image(systemName: isThisPlaying ? "pause.circle.fill" : "play.circle.fill")
-                            .font(.system(size: 17))
-                        if isThisPlaying {
-                            Text("播放中")
-                                .font(.caption2.weight(.semibold))
-                        }
-                    }
-                    .foregroundColor(isThisPlaying ? .orange : Color.zyPrimary)
-                }
-                .buttonStyle(.borderless)
-            }
         }
+        .padding(.horizontal, 13)
+        .padding(.vertical, 11)
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(Color(UIColor.secondarySystemGroupedBackground))
+                .shadow(color: Color.black.opacity(0.045), radius: 8, x: 0, y: 2)
+        )
     }
 
     private var activeRecordingBar: some View {

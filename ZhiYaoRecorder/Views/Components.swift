@@ -49,7 +49,7 @@ struct AppBackgroundView: View {
     }
 }
 
-// MARK: - 波形预览条（高度还原图1浅蓝底深蓝竖条）
+// MARK: - 波形预览条（柔和细腻）
 struct WaveformStripView: View {
     let samples: [Float]
     let progress: Double // 0...1
@@ -63,32 +63,32 @@ struct WaveformStripView: View {
             let w = geo.size.width
             let h = geo.size.height
             let count = max(1, samples.count)
-            let gap: CGFloat = 2.0
-            let barW = max(1.6, (w - CGFloat(count - 1) * gap - 16) / CGFloat(count))
+            let gap: CGFloat = 1.8
+            let barW = max(1.5, (w - CGFloat(count - 1) * gap - 14) / CGFloat(count))
             let midY = h / 2
 
             ZStack {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.zyWaveFill)
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.07) : Color(red: 0.94, green: 0.96, blue: 0.985))
 
                 HStack(alignment: .center, spacing: gap) {
                     ForEach(Array(samples.enumerated()), id: \.offset) { idx, amp in
                         let frac = Double(idx) / Double(max(1, count - 1))
                         let active = isPlaying && frac <= progress
-                        let barH = max(2.0, CGFloat(amp) * (h - 10))
+                        let barH = max(2.2, CGFloat(amp) * (h - 9))
                         Capsule()
-                            .fill(active ? Color.orange : Color.zyWaveBar)
+                            .fill(active ? Color.orange : Color(red: 0.24, green: 0.49, blue: 0.74).opacity(0.85))
                             .frame(width: barW, height: barH)
                             .position(x: barW / 2, y: midY)
                             .frame(width: barW, height: h)
                     }
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 7)
             }
             .contentShape(Rectangle())
             .modifier(OptionalSeekGesture(enabled: onSeek != nil, width: w, onSeek: onSeek))
         }
-        .frame(height: 30)
+        .frame(height: 28)
     }
 }
 
@@ -138,17 +138,31 @@ struct LiveWaveformView: View {
     }
 }
 
-// MARK: - 来源图标（还原图1微信/来电/去电）
+// MARK: - 来源圆形徽章图标（统一柔和高级配色）
 struct SourceIconView: View {
     let source: RecordingSource
     let large: Bool
 
+    private var tintColor: Color {
+        switch source {
+        case .wechat: return Color(red: 0.10, green: 0.68, blue: 0.42)
+        case .incoming: return Color(red: 0.12, green: 0.47, blue: 0.85)
+        case .outgoing: return Color(red: 0.36, green: 0.44, blue: 0.86)
+        case .memo: return Color(red: 0.90, green: 0.56, blue: 0.14)
+        }
+    }
+
     var body: some View {
-        let size: CGFloat = large ? 17 : 14
-        Image(systemName: source.systemIcon)
-            .font(.system(size: size, weight: .semibold))
-            .foregroundColor(Color.zyPrimary)
-            .frame(width: size + 4, height: size + 4)
+        let box: CGFloat = large ? 32 : 28
+        let iconSize: CGFloat = large ? 14.5 : 13
+        ZStack {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(tintColor.opacity(0.13))
+            Image(systemName: source.systemIcon)
+                .font(.system(size: iconSize, weight: .semibold))
+                .foregroundColor(tintColor)
+        }
+        .frame(width: box, height: box)
     }
 }
 
@@ -158,7 +172,7 @@ struct FloatingBallOverlay: View {
     @EnvironmentObject var audio: AudioService
     @EnvironmentObject var caption: SpeechCaptionService
 
-    @State private var position: CGPoint = CGPoint(x: UIScreen.main.bounds.width - 44, y: UIScreen.main.bounds.height - 200)
+    @State private var position: CGPoint = CGPoint(x: UIScreen.main.bounds.width - 40, y: UIScreen.main.bounds.height - 122)
     @State private var isDragging: Bool = false
 
     var body: some View {

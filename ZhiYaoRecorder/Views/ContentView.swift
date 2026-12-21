@@ -26,8 +26,8 @@ struct ContentView: View {
             .tint(Color.zyPrimary)
             .dynamicTypeSize(.small ... .large)
 
-            // 悬浮球
-            if store.settings.floatingBallAlwaysShow && store.settings.appAllowFloatingBall && !auth.isLocked {
+            // 悬浮球（仅在「录音」页显示，避免遮挡设置页箭头与页脚）
+            if selectedTab == 0 && store.settings.floatingBallAlwaysShow && store.settings.appAllowFloatingBall && !auth.isLocked {
                 FloatingBallOverlay()
             }
 

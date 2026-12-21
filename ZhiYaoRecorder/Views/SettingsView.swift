@@ -16,174 +16,77 @@ struct SettingsView: View {
                 AppBackgroundView(style: store.settings.backgroundStyle)
 
                 ScrollView {
-                    VStack(spacing: 0) {
-                        // 1. 通话录音
-                        NavigationLink {
-                            CallRecordingSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "phone",
-                                title: "通话录音",
-                                subtitle: "自动录音 / 接通时录音 / 快速录音 / 播放录音警告"
-                            )
-                        }
-                        rowDivider
-
-                        // 2. 通知与提醒
-                        NavigationLink {
-                            NotificationSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "bell",
-                                title: "通知与提醒",
-                                subtitle: "开始时提醒 / 结束时提醒 / 触感反馈 / 显示开始通知 / 显示结束通知 / 显示有声通知 / 显示通知角标 / 显示通知详情 / 结束时启动应用"
-                            )
-                        }
-                        rowDivider
-
-                        // 3. 悬浮球
-                        NavigationLink {
-                            FloatingBallSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "smallcircle.filled.circle",
-                                title: "悬浮球",
-                                subtitle: "始终显示 / 通话场景识别 / 长按动作 / 尺寸 / 闲置效果 / 声级计 / 在锁定屏幕显示 / 截屏时隐藏"
-                            )
-                        }
-                        rowDivider
-
-                        // 4. 实时字幕（免费开放）
-                        NavigationLink {
-                            LiveCaptionSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "captions.bubble",
-                                title: "实时字幕",
-                                badge: "免费",
-                                badgeColor: .green,
-                                subtitle: "字体尺寸 / 显示行数 / 停留时长 / 调节样式 / 截屏时隐藏"
-                            )
-                        }
-                        rowDivider
-
-                        // 5. 应用程序 [建议]
-                        NavigationLink {
-                            AppIntegrationSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "app.badge.checkmark",
-                                title: "应用程序",
-                                badge: "建议",
-                                badgeColor: Color.zyPrimary,
-                                subtitle: "允许自动录音 / 允许唤醒悬浮球 / 允许实时字幕 / 所有陌生号码录音 / 联系人例外 / 微信通话助理"
-                            )
-                        }
-                        rowDivider
-
-                        // 6. 显示与外观
-                        NavigationLink {
-                            AppearanceSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "paintpalette",
-                                title: "显示与外观",
-                                subtitle: "背景样式 / 界面样式 / 界面语言 / 显示联系人姓名 / 显示联系人头像 / 显示大图标 / 显示波形预览"
-                            )
-                        }
-                        rowDivider
-
-                        // 7. 位置服务
-                        NavigationLink {
-                            LocationSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "location",
-                                title: "位置服务",
-                                subtitle: "录音定位 / 处理位置变化 / 逆地理编码"
-                            )
-                        }
-                        rowDivider
-
-                        // 8. 内容共享
-                        NavigationLink {
-                            ContentSharingSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "person.wave.2",
-                                title: "内容共享",
-                                subtitle: "导出元数据 / 智能云归档 / 自定义导出名称 / 启用 WebDAV 服务器 / 从浏览器访问 / 导出到其他设备"
-                            )
-                        }
-                        rowDivider
-
-                        // 9. 本地存储
-                        NavigationLink {
-                            LocalStorageSettingsView(showRecycleBin: $showRecycleBin)
-                        } label: {
-                            SettingRow(
-                                icon: "internaldrive",
-                                title: "本地存储",
-                                subtitle: "使用回收站 / 通过 iCloud 备份 / 删除过期录音"
-                            )
-                        }
-                        rowDivider
-
-                        // 10. 网络存储
-                        NavigationLink {
-                            NetworkStorageSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "externaldrive.connected.to.line.below",
-                                title: "网络存储",
-                                subtitle: "服务提供商 / 服务模式 / 使用蜂窝网络"
-                            )
-                        }
-                        rowDivider
-
-                        // 11. 后处理与输出
-                        NavigationLink {
-                            PostProcessingSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "slider.horizontal.3",
-                                title: "后处理与输出",
-                                subtitle: "保留所有通道 / 实时编码 / 组合模式 / 文件格式 / 音频格式 / 音频质量"
-                            )
-                        }
-                        rowDivider
-
-                        // 12. 自动化
-                        NavigationLink {
-                            AutomationSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "figure.walk.circle",
-                                title: "自动化",
-                                subtitle: "静默模式 / 物理按键组合 / 备份同步结束时 / 通话录音开始时 / 通话录音结束时 / 来电时 / 去电时"
-                            )
-                        }
-                        rowDivider
-
-                        // 13. 高级选项 [注意]
-                        NavigationLink {
-                            AdvancedSettingsView()
-                        } label: {
-                            SettingRow(
-                                icon: "gearshape.2",
-                                title: "高级选项",
-                                badge: "注意",
-                                badgeColor: .orange,
-                                subtitle: "启动时检查更新 / 启用面容 ID / 启动守护"
-                            )
+                    VStack(spacing: 16) {
+                        // 分组 1：核心录制
+                        SettingSectionCard(header: "核心录制") {
+                            NavigationLink { CallRecordingSettingsView() } label: {
+                                SettingRow(icon: "phone.fill", iconBg: Color(red: 0.12, green: 0.68, blue: 0.42), title: "通话录音", subtitle: "自动录音 · 接通时录音 · AudioQueue 测试")
+                            }
+                            cardDivider
+                            NavigationLink { NotificationSettingsView() } label: {
+                                SettingRow(icon: "bell.fill", iconBg: Color(red: 0.94, green: 0.32, blue: 0.30), title: "通知与提醒", subtitle: "开始/结束提醒 · 触感反馈 · 角标")
+                            }
+                            cardDivider
+                            NavigationLink { FloatingBallSettingsView() } label: {
+                                SettingRow(icon: "smallcircle.filled.circle.fill", iconBg: Color(red: 0.12, green: 0.50, blue: 0.90), title: "悬浮球", subtitle: "尺寸 · 透明度 · 声级计 · 长按动作")
+                            }
+                            cardDivider
+                            NavigationLink { LiveCaptionSettingsView() } label: {
+                                SettingRow(icon: "captions.bubble.fill", iconBg: Color(red: 0.36, green: 0.42, blue: 0.88), title: "实时字幕", badge: "免费", badgeColor: .green, subtitle: "字体 · 行数 · 样式预览 · 转文字")
+                            }
                         }
 
-                        // 页脚署名（知遥）
+                        // 分组 2：规则与外观
+                        SettingSectionCard(header: "规则与外观") {
+                            NavigationLink { AppIntegrationSettingsView() } label: {
+                                SettingRow(icon: "app.badge.checkmark.fill", iconBg: Color(red: 0.08, green: 0.58, blue: 0.82), title: "应用程序", badge: "建议", badgeColor: Color.zyPrimary, subtitle: "陌生号码 · 联系人例外 · 微信通话助理")
+                            }
+                            cardDivider
+                            NavigationLink { AppearanceSettingsView() } label: {
+                                SettingRow(icon: "paintpalette.fill", iconBg: Color(red: 0.92, green: 0.54, blue: 0.16), title: "显示与外观", subtitle: "背景样式 · 深浅模式 · 波形预览")
+                            }
+                            cardDivider
+                            NavigationLink { LocationSettingsView() } label: {
+                                SettingRow(icon: "location.fill", iconBg: Color(red: 0.16, green: 0.62, blue: 0.92), title: "位置服务", subtitle: "录音定位 · 逆地理编码 · 位置缓存")
+                            }
+                        }
+
+                        // 分组 3：共享与存储
+                        SettingSectionCard(header: "共享与存储") {
+                            NavigationLink { ContentSharingSettingsView() } label: {
+                                SettingRow(icon: "square.and.arrow.up.fill", iconBg: Color(red: 0.22, green: 0.46, blue: 0.86), title: "内容共享", subtitle: "JSON/CSV 导出 · 局域网 WebDAV")
+                            }
+                            cardDivider
+                            NavigationLink { LocalStorageSettingsView(showRecycleBin: $showRecycleBin) } label: {
+                                SettingRow(icon: "internaldrive.fill", iconBg: Color(red: 0.44, green: 0.48, blue: 0.55), title: "本地存储", subtitle: "容量统计 · 回收站 · TRApp 共享目录")
+                            }
+                            cardDivider
+                            NavigationLink { NetworkStorageSettingsView() } label: {
+                                SettingRow(icon: "cloud.fill", iconBg: Color(red: 0.18, green: 0.64, blue: 0.78), title: "网络存储", subtitle: "WebDAV 服务配置 · 连通性测试")
+                            }
+                            cardDivider
+                            NavigationLink { PostProcessingSettingsView() } label: {
+                                SettingRow(icon: "slider.horizontal.3", iconBg: Color(red: 0.56, green: 0.36, blue: 0.84), title: "后处理与输出", subtitle: "M4A/WAV/CAF · 音质 · 体积预估")
+                            }
+                        }
+
+                        // 分组 4：自动化与系统
+                        SettingSectionCard(header: "自动化与系统") {
+                            NavigationLink { AutomationSettingsView() } label: {
+                                SettingRow(icon: "bolt.fill", iconBg: Color(red: 0.94, green: 0.64, blue: 0.12), title: "自动化", subtitle: "快捷指令 · URL Scheme · 事件联动")
+                            }
+                            cardDivider
+                            NavigationLink { AdvancedSettingsView() } label: {
+                                SettingRow(icon: "gearshape.2.fill", iconBg: Color(red: 0.34, green: 0.38, blue: 0.46), title: "高级选项", badge: "注意", badgeColor: .orange, subtitle: "面容 ID · 启动守护 · 真机诊断日志")
+                            }
+                        }
+
                         footerView
-                            .padding(.top, 28)
-                            .padding(.bottom, 36)
+                            .padding(.top, 8)
+                            .padding(.bottom, 28)
                     }
-                    .padding(.top, 6)
+                    .padding(.horizontal, 14)
+                    .padding(.top, 8)
                 }
             }
             .navigationTitle("设置")
@@ -194,7 +97,7 @@ struct SettingsView: View {
                         showShieldPopover = true
                     } label: {
                         Image(systemName: store.settings.serviceEnabled ? "checkmark.shield.fill" : "shield.slash.fill")
-                            .font(.system(size: 20))
+                            .font(.system(size: 19))
                             .foregroundColor(store.settings.serviceEnabled ? Color.zyPrimary : .gray)
                     }
                     .popover(isPresented: $showShieldPopover, arrowEdge: .top) {
@@ -218,7 +121,6 @@ struct SettingsView: View {
         }
     }
 
-    // 图5同款盾牌气泡菜单
     private var shieldMenuContent: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
@@ -231,22 +133,22 @@ struct SettingsView: View {
                 }
             } label: {
                 HStack(alignment: .center, spacing: 12) {
-                    VStack(alignment: .leading, spacing: 4) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text("妙手回春")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.system(size: 15, weight: .semibold))
                             .foregroundColor(.primary)
                         Text("重新启动 SpringBoard 和“启动守护”小组件。")
-                            .font(.system(size: 13))
+                            .font(.system(size: 12))
                             .foregroundColor(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 8)
                     Image(systemName: "arrow.clockwise.circle")
-                        .font(.system(size: 20))
+                        .font(.system(size: 19))
                         .foregroundColor(.primary)
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 14)
+                .padding(.horizontal, 15)
+                .padding(.vertical, 12)
             }
 
             Divider()
@@ -269,81 +171,103 @@ struct SettingsView: View {
                     Image(systemName: "chevron.right")
                         .font(.caption.weight(.bold))
                     Text(store.settings.serviceEnabled ? "停止服务" : "启动服务")
-                        .font(.system(size: 16, weight: .medium))
+                        .font(.system(size: 15, weight: .medium))
                     Spacer()
                     Image(systemName: "power")
-                        .font(.system(size: 18))
+                        .font(.system(size: 17))
                 }
                 .foregroundColor(store.settings.serviceEnabled ? .red : .green)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 13)
+                .padding(.horizontal, 15)
+                .padding(.vertical, 12)
             }
         }
-        .frame(width: 268)
+        .frame(width: 260)
     }
 
-    private var rowDivider: some View {
+    private var cardDivider: some View {
         Divider()
-            .padding(.leading, 18)
+            .padding(.leading, 54)
     }
 
     private var footerView: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 18) {
+        VStack(spacing: 8) {
+            HStack(spacing: 16) {
                 Button("关于知遥录音") {
                     infoTitle = "关于知遥录音"
                     infoMessage = "面向 iOS 16+ / TrollStore 免签直装的开源免费录音机。\n全部功能无内购、无订阅限制、无联网收集。\n\n作者署名：知遥\nGitHub：linjianyi1998"
                     showInfoAlert = true
                 }
-                Button("使用说明与隐私") {
+                Text("·").foregroundColor(.secondary.opacity(0.5))
+                Button("隐私与使用说明") {
                     infoTitle = "隐私与本地说明"
-                    infoMessage = "所有录音文件、字幕文本、元数据均保存在本机 Documents/ZhiYaoRecordings 目录，不会上传到任何第三方服务器。\n\n注意：非越狱环境系统限制普通 App 直接静默录制蜂窝电话下行音轨，可通过免提/外放、语音备忘或配合 TrollStore 系统能力使用。"
+                    infoMessage = "所有录音文件、字幕文本、元数据均保存在本机 /var/mobile/Media/DCIM/TrollRecorder（或沙盒 Documents/ZhiYaoRecordings），不会上传到任何第三方服务器。"
                     showInfoAlert = true
                 }
             }
-            .font(.system(size: 14, weight: .medium))
+            .font(.system(size: 12.5, weight: .medium))
             .foregroundColor(Color.zyPrimary)
 
-            Text("免费开源 · 无广告无内购 · TrollStore 免签版")
-                .font(.system(size: 12))
-                .foregroundColor(.secondary)
-
-            Text("「知遥」倾情献制\nGitHub: linjianyi1998\n版本 2.5.0 构建 2501")
-                .font(.system(size: 13))
+            Text("「知遥」倾情献制 · GitHub: linjianyi1998 · v2.6.0 (2601)")
+                .font(.system(size: 11.5))
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
-                .lineSpacing(3)
-                .padding(.top, 2)
         }
-        .padding(.horizontal, 20)
+        .padding(.horizontal, 16)
+    }
+}
+
+private struct SettingSectionCard<Content: View>: View {
+    let header: String
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(header)
+                .font(.system(size: 12.5, weight: .semibold))
+                .foregroundColor(.secondary)
+                .padding(.leading, 12)
+
+            VStack(spacing: 0) {
+                content()
+            }
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(Color(UIColor.secondarySystemGroupedBackground))
+                    .shadow(color: Color.black.opacity(0.04), radius: 8, x: 0, y: 2)
+            )
+        }
     }
 }
 
 private struct SettingRow: View {
     let icon: String
+    let iconBg: Color
     let title: String
     var badge: String? = nil
     var badgeColor: Color = .blue
     let subtitle: String
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 7) {
-                    Image(systemName: icon)
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundColor(.primary)
-                        .frame(width: 20, alignment: .center)
+        HStack(alignment: .center, spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(iconBg)
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(.white)
+            }
+            .frame(width: 30, height: 30)
 
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
                     Text(title)
-                        .font(.system(size: 15.5, weight: .semibold))
+                        .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(.primary)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.85)
 
                     if let badge = badge {
                         Text(badge)
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.system(size: 9.5, weight: .bold))
                             .foregroundColor(.white)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1.5)
@@ -352,21 +276,20 @@ private struct SettingRow: View {
                 }
 
                 Text(subtitle)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11.5))
                     .foregroundColor(.secondary)
-                    .multilineTextAlignment(.leading)
-                    .lineSpacing(1.5)
-                    .minimumScaleFactor(0.88)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
             }
 
-            Spacer(minLength: 6)
+            Spacer(minLength: 4)
 
             Image(systemName: "chevron.right")
                 .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(.secondary.opacity(0.6))
+                .foregroundColor(.secondary.opacity(0.5))
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10.5)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
         .contentShape(Rectangle())
     }
 }
