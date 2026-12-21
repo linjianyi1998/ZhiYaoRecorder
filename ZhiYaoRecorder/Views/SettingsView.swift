@@ -308,7 +308,7 @@ struct SettingsView: View {
                 .font(.system(size: 12))
                 .foregroundColor(.secondary)
 
-            Text("「知遥」倾情献制\nGitHub: linjianyi1998\n版本 2.4.1 构建 2402")
+            Text("「知遥」倾情献制\nGitHub: linjianyi1998\n版本 2.5.0 构建 2501")
                 .font(.system(size: 13))
                 .foregroundColor(.secondary)
                 .multilineTextAlignment(.center)
@@ -327,43 +327,46 @@ private struct SettingRow: View {
     let subtitle: String
 
     var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 8) {
+        HStack(alignment: .center, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 7) {
                     Image(systemName: icon)
-                        .font(.system(size: 18, weight: .medium))
+                        .font(.system(size: 15, weight: .medium))
                         .foregroundColor(.primary)
-                        .frame(width: 24, alignment: .center)
+                        .frame(width: 20, alignment: .center)
 
                     Text(title)
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: 15.5, weight: .semibold))
                         .foregroundColor(.primary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
 
                     if let badge = badge {
                         Text(badge)
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.system(size: 10, weight: .bold))
                             .foregroundColor(.white)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 2)
+                            .padding(.horizontal, 5)
+                            .padding(.vertical, 1.5)
                             .background(RoundedRectangle(cornerRadius: 4).fill(badgeColor))
                     }
                 }
 
                 Text(subtitle)
-                    .font(.system(size: 13.5))
+                    .font(.system(size: 12))
                     .foregroundColor(.secondary)
                     .multilineTextAlignment(.leading)
-                    .lineSpacing(2)
+                    .lineSpacing(1.5)
+                    .minimumScaleFactor(0.88)
             }
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 6)
 
             Image(systemName: "chevron.right")
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(.secondary.opacity(0.65))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(.secondary.opacity(0.6))
         }
-        .padding(.horizontal, 18)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10.5)
         .contentShape(Rectangle())
     }
 }

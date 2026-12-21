@@ -774,6 +774,46 @@ final class RecordingStore: ObservableObject {
         try? data.write(to: outURL, options: .atomic)
         return outURL
     }
+
+    func exportCSVURL() -> URL? {
+        let outURL = FileManager.default.temporaryDirectory.appendingPathComponent("知遥录音_清单导出.csv")
+        var csv = "标题,来源,号码/备注,日期时间,格式,时长(秒),大小(字节),地点,转写文字\n"
+        let esc: (String) -> String = { s in
+            let cleaned = s.replacingOccurrences(of: "\"", with: "\"\"").replacingOccurrences(of: "\n", with: " ")
+            return "\"\(cleaned)\""
+        }
+        for item in activeItems {
+            let row = [
+                esc(item.title),
+                esc(item.source.displayName),
+                esc(item.contactDetail),
+                esc(item.formattedDate),
+                esc(item.format),
+                String(format: "%.1f", item.duration),
+                String(item.fileSizeBytes),
+                esc(item.locationName),
+                esc(item.transcript)
+            ].joined(separator: ",")
+            csv += row + "\n"
+        }
+        guard let data = csv.data(using: .utf8) else { return nil }
+        try? data.write(to: outURL, options: .atomic)
+        return outURL
+    }
+
+    func totalStorageSizeFormatted() -> String {
+        let total = activeItems.reduce(Int64(0)) { $0 + max(0, $1.fileSizeBytes) }
+        let mb = Double(total) / (1024.0 * 1024.0)
+        if mb < 1024 {
+            return String(format: "%.1f MB", mb)
+        }
+        return String(format: "%.2f GB", mb / 1024.0)
+    }
+
+    func resetAllSettings() {
+        self.settings = AppSettings()
+        showToast("已恢复默认设置")
+    }
 }
 
 // MARK: - 颜色辅助

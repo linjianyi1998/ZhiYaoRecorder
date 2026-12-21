@@ -24,6 +24,7 @@ struct ContentView: View {
                     .tag(1)
             }
             .tint(Color.zyPrimary)
+            .dynamicTypeSize(.small ... .large)
 
             // 悬浮球
             if store.settings.floatingBallAlwaysShow && store.settings.appAllowFloatingBall && !auth.isLocked {

@@ -186,7 +186,7 @@ struct AppSettings: Codable {
     var floatingBallAlwaysShow: Bool = true
     var floatingBallCallDetect: Bool = true
     var floatingBallLongPressAction: String = "打开实时字幕"
-    var floatingBallSize: Double = 54.0
+    var floatingBallSize: Double = 46.0
     var floatingBallIdleOpacity: Double = 0.78
     var floatingBallShowLevelMeter: Bool = true
     var floatingBallShowOnLockScreen: Bool = false

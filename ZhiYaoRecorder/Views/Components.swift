@@ -88,7 +88,7 @@ struct WaveformStripView: View {
             .contentShape(Rectangle())
             .modifier(OptionalSeekGesture(enabled: onSeek != nil, width: w, onSeek: onSeek))
         }
-        .frame(height: 36)
+        .frame(height: 30)
     }
 }
 
@@ -144,7 +144,7 @@ struct SourceIconView: View {
     let large: Bool
 
     var body: some View {
-        let size: CGFloat = large ? 22 : 17
+        let size: CGFloat = large ? 17 : 14
         Image(systemName: source.systemIcon)
             .font(.system(size: size, weight: .semibold))
             .foregroundColor(Color.zyPrimary)

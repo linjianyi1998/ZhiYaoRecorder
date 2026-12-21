@@ -50,35 +50,43 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v2.4.1_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v2.5.0_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           if [ -f "Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget" ]; then
             ldid -SZhiYaoWidget/ZhiYaoWidget.entitlements Payload/ZhiYaoRecorder.app/PlugIns/ZhiYaoWidget.appex/ZhiYaoWidget
           fi
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v2.4.1_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v2.4.1_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v2.5.0_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v2.5.0_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v2.4.1_TrollStore
-          path: ZhiYaoRecorder_v2.4.1_TrollStore.ipa
+          name: ZhiYaoRecorder_v2.5.0_TrollStore
+          path: ZhiYaoRecorder_v2.5.0_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.4.1
-          name: 知遥录音 v2.4.1 (修复 OSStatus -50 播放 + 还原手机号 Address)
+          tag_name: v2.5.0
+          name: 知遥录音 v2.5.0 (自适应紧凑排版 + 全部设置模块完善)
           body: |
-            ## 知遥录音 v2.4.1
+            ## 知遥录音 v2.5.0
 
-            - 彻底修复点击播放 `OSStatus -50`：移除 `.playback` 类别下非法选项 `.allowAirPlay`，并增加默认会话兜底播放
-            - 精准解析 `PrimaryCall.Address` / `Name` / `BundleDisplayName` / `BundleIdentifier` / `Direction`，原版显示为「电话」的条目自动显示真实手机号
-            - 升级元数据缓存为 `v4` 自动刷新全部 604 条历史录音
+            - **自适应紧凑排版**：全局约束 `.dynamicTypeSize(.small ... .large)`，收紧设置/录音列表字号、图标、波形高度与间距，悬浮球默认 `46pt`，适配各尺寸 iPhone
+            - **全部设置模块功能完善**：
+              - 通知与提醒：一键测试通知与触感反馈
+              - 实时字幕：字幕样式实时预览框
+              - 位置服务：清除最近位置缓存
+              - 内容共享：新增导出 CSV（Excel 可读）
+              - 本地存储：真实录音数量与磁盘占用统计
+              - 网络存储：真实 HTTP `OPTIONS` 测试 WebDAV 远端连通性
+              - 后处理与输出：根据格式与音质实时计算预估体积（KB/分钟、MB/分钟）
+              - 自动化：一键打开系统「快捷指令」App
+              - 高级选项：恢复全部默认设置（带二次确认，不删录音）
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v2.4.1_TrollStore.ipa
+          files: ZhiYaoRecorder_v2.5.0_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

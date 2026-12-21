@@ -81,6 +81,19 @@ struct NotificationSettingsView: View {
                 Toggle("结束时启动应用", isOn: $store.settings.openAppOnEnd)
             }
             Section {
+                Button("立即测试通知与触感") {
+                    NotificationHapticsService.shared.requestAuthorization()
+                    if store.settings.hapticFeedback {
+                        NotificationHapticsService.shared.notify(.success)
+                    }
+                    NotificationHapticsService.shared.sendNotification(
+                        title: "知遥录音 · 测试通知",
+                        body: "通知与触感反馈工作正常。",
+                        sound: store.settings.soundNotification,
+                        badgeCount: store.settings.showBadge ? 1 : nil
+                    )
+                    store.showToast("已发送测试通知与震动")
+                }
                 Button("申请通知权限") {
                     NotificationHapticsService.shared.requestAuthorization()
                     store.showToast("已请求系统通知权限")
@@ -165,6 +178,18 @@ struct LiveCaptionSettingsView: View {
                 }
                 Toggle("截屏时隐藏", isOn: $store.settings.captionHideInScreenshot)
             }
+            Section("字幕样式预览") {
+                Text("知遥录音实时字幕效果预览：今天下午三点开会。")
+                    .font(.system(size: store.settings.captionFontSize, weight: .medium))
+                    .lineLimit(store.settings.captionMaxLines)
+                    .foregroundColor(store.settings.captionStyle == "纯净白底" ? .primary : .white)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(store.settings.captionStyle == "纯净白底" ? Color.white : Color.black.opacity(0.78))
+                    )
+            }
         }
         .navigationTitle("实时字幕")
     }
@@ -236,6 +261,10 @@ struct LocationSettingsView: View {
                 }
                 if !LocationService.shared.lastLocationText.isEmpty {
                     LabeledContent("最近位置", value: LocationService.shared.lastLocationText)
+                    Button("清除位置缓存", role: .destructive) {
+                        LocationService.shared.lastLocationText = ""
+                        store.showToast("已清除位置缓存")
+                    }
                 }
             }
         }
@@ -258,6 +287,12 @@ struct ContentSharingSettingsView: View {
                 TextField("自定义导出名称", text: $store.settings.customExportNameTemplate)
                 Button("导出当前元数据 JSON") {
                     if let url = store.exportMetadataURL() {
+                        shareMetaURL = url
+                        showShare = true
+                    }
+                }
+                Button("导出录音清单 CSV（Excel 可读）") {
+                    if let url = store.exportCSVURL() {
                         shareMetaURL = url
                         showShare = true
                     }
@@ -293,6 +328,11 @@ struct LocalStorageSettingsView: View {
 
     var body: some View {
         Form {
+            Section("存储统计") {
+                LabeledContent("有效录音", value: "\(store.activeItems.count) 条")
+                LabeledContent("占用空间", value: store.totalStorageSizeFormatted())
+                LabeledContent("回收站", value: "\(store.trashedItems.count) 条")
+            }
             Section("存储策略") {
                 Toggle("使用回收站", isOn: $store.settings.useRecycleBin)
                 Toggle("通过 iCloud 备份", isOn: $store.settings.iCloudBackup)
@@ -329,6 +369,8 @@ struct NetworkStorageSettingsView: View {
     @EnvironmentObject var store: RecordingStore
     private let providers = ["自定义 WebDAV", "坚果云 WebDAV", "NAS (Synology/QNAP)", "本地备份"]
     private let modes = ["仅手动备份", "仅 Wi-Fi 自动备份", "始终自动备份"]
+    @State private var testResult: String = ""
+    @State private var isTesting: Bool = false
 
     var body: some View {
         Form {
@@ -348,9 +390,46 @@ struct NetworkStorageSettingsView: View {
                 TextField("用户名", text: $store.settings.networkUsername)
                     .autocapitalization(.none)
                 SecureField("密码 / 应用专用密码", text: $store.settings.networkPassword)
+                Button(isTesting ? "正在测试..." : "测试 WebDAV 连通性") {
+                    testRemoteWebDAV()
+                }
+                .disabled(isTesting || store.settings.networkEndpoint.trimmingCharacters(in: .whitespaces).isEmpty)
+                if !testResult.isEmpty {
+                    Text(testResult)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
             }
         }
         .navigationTitle("网络存储")
+    }
+
+    private func testRemoteWebDAV() {
+        guard let url = URL(string: store.settings.networkEndpoint.trimmingCharacters(in: .whitespaces)) else {
+            testResult = "地址格式无效"
+            return
+        }
+        isTesting = true
+        var req = URLRequest(url: url, timeoutInterval: 8)
+        req.httpMethod = "OPTIONS"
+        let user = store.settings.networkUsername
+        let pass = store.settings.networkPassword
+        if !user.isEmpty || !pass.isEmpty {
+            let auth = "\(user):\(pass)".data(using: .utf8)?.base64EncodedString() ?? ""
+            req.setValue("Basic \(auth)", forHTTPHeaderField: "Authorization")
+        }
+        URLSession.shared.dataTask(with: req) { _, resp, err in
+            DispatchQueue.main.async {
+                isTesting = false
+                if let err = err {
+                    testResult = "连接失败：\(err.localizedDescription)"
+                } else if let http = resp as? HTTPURLResponse {
+                    testResult = "已响应：HTTP \(http.statusCode)"
+                } else {
+                    testResult = "已连接，但未收到 HTTP 响应"
+                }
+            }
+        }.resume()
     }
 }
 
@@ -373,6 +452,14 @@ struct PostProcessingSettingsView: View {
             Section("处理选项") {
                 Toggle("保留所有通道", isOn: $store.settings.keepAllChannels)
                 Toggle("实时编码", isOn: $store.settings.realtimeEncoding)
+                let estKBPerMin: Double = {
+                    switch store.settings.fileFormat {
+                    case .m4a: return Double(store.settings.audioQuality.bitRate) * 60.0 / 8.0 / 1024.0
+                    case .wav: return store.settings.audioQuality.sampleRate * 2.0 * 60.0 / 1024.0
+                    case .caf: return store.settings.audioQuality.sampleRate * 1.3 * 60.0 / 1024.0
+                    }
+                }()
+                LabeledContent("预估体积", value: estKBPerMin >= 1024 ? String(format: "%.1f MB/分钟", estKBPerMin / 1024.0) : String(format: "%.0f KB/分钟", estKBPerMin))
             }
         }
         .navigationTitle("后处理与输出")
@@ -420,6 +507,11 @@ struct AutomationSettingsView: View {
                     UIPasteboard.general.string = "zhiyaorecorder://toggle"
                     store.showToast("已复制 URL Scheme")
                 }
+                Button("打开系统「快捷指令」App") {
+                    if let url = URL(string: "shortcuts://") {
+                        UIApplication.shared.open(url)
+                    }
+                }
             }
         }
         .navigationTitle("自动化")
@@ -429,6 +521,8 @@ struct AutomationSettingsView: View {
 // 13. 高级选项
 struct AdvancedSettingsView: View {
     @EnvironmentObject var store: RecordingStore
+    @State private var showResetConfirm: Bool = false
+
     var body: some View {
         Form {
             Section("安全与守护") {
@@ -440,6 +534,9 @@ struct AdvancedSettingsView: View {
                 NavigationLink("真机诊断与日志") {
                     DiagnosticsView()
                 }
+                Button("恢复全部默认设置", role: .destructive) {
+                    showResetConfirm = true
+                }
             }
             Section("TrollStore 环境说明") {
                 Text("本应用专为 iOS 16+ / TrollStore 免签安装构建，使用 ldid 注入 entitlements，无需 Apple 开发者证书签名。")
@@ -448,5 +545,13 @@ struct AdvancedSettingsView: View {
             }
         }
         .navigationTitle("高级选项")
+        .confirmationDialog("确认恢复全部默认设置？", isPresented: $showResetConfirm, titleVisibility: .visible) {
+            Button("恢复默认", role: .destructive) {
+                store.resetAllSettings()
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("不会删除任何本地录音文件。")
+        }
     }
 }
