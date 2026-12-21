@@ -42,6 +42,7 @@ final class AudioQueueTapRecorder {
         let selfPtr = Unmanaged.passUnretained(self).toOpaque()
         let status = AudioQueueNewInput(&format, aqInputCallback, selfPtr, nil, nil, 0, &newQueue)
         guard status == noErr, let q = newQueue else {
+            DiagnosticLog.shared.add("AQ 错误: AudioQueueNewInput status=\(status)")
             return false
         }
 
@@ -55,6 +56,7 @@ final class AudioQueueTapRecorder {
             &fileID
         )
         guard fileStatus == noErr, let fid = fileID else {
+            DiagnosticLog.shared.add("AQ 错误: AudioFileCreateWithURL status=\(fileStatus)")
             AudioQueueDispose(q, true)
             return false
         }
@@ -79,6 +81,7 @@ final class AudioQueueTapRecorder {
         self.startTime = Date()
         let startStatus = AudioQueueStart(q, nil)
         guard startStatus == noErr else {
+            DiagnosticLog.shared.add("AQ 错误: AudioQueueStart status=\(startStatus)")
             stop()
             return false
         }

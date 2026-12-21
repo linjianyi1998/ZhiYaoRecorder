@@ -86,8 +86,8 @@ final class GlobalHUDController: ObservableObject {
         let sbsPath = "/System/Library/PrivateFrameworks/SpringBoardServices.framework/SpringBoardServices"
         _ = dlopen(sbsPath, RTLD_LAZY)
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-            self.registerIfNeeded(window: window)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
+            self.registerIfNeeded(window: window, attempt: 1)
         }
 
         self.hudWindow = window
@@ -134,13 +134,18 @@ final class GlobalHUDController: ObservableObject {
         return 0
     }
 
-    private func registerIfNeeded(window: UIWindow) {
+    private func registerIfNeeded(window: UIWindow, attempt: Int = 1) {
         let ctxID = extractContextID(from: window)
         if ctxID != 0 {
             register(contextID: ctxID, level: hudLevel)
+        } else if attempt < 4 {
+            let delay = Double(attempt) * 0.6
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                self.registerIfNeeded(window: window, attempt: attempt + 1)
+            }
         } else {
             lastStatus = "未获取到 CAContextID"
-            DiagnosticLog.shared.add("GlobalHUD: 四路均未获取到 contextId")
+            DiagnosticLog.shared.add("GlobalHUD: 重试 \(attempt) 次均未获取到 contextId")
         }
     }
 
