@@ -32,6 +32,38 @@ final class RecordingStore: ObservableObject {
         if settings.enableFaceID {
             AuthService.shared.isLocked = true
         }
+        setupCallMonitor()
+    }
+
+    private var activeCallRecordingSource: RecordingSource = .memo
+    private var activeCallRecordingTitle: String? = nil
+
+    private func setupCallMonitor() {
+        let monitor = CallMonitorService.shared
+        monitor.onCallConnected = { [weak self] source, label in
+            guard let self = self else { return }
+            guard self.settings.serviceEnabled,
+                  self.settings.autoRecord,
+                  self.settings.appAllowAutoRecord,
+                  !self.audio.isRecording else { return }
+            self.activeCallRecordingSource = source
+            self.activeCallRecordingTitle = label
+            self.startNewRecording(source: source, title: label)
+        }
+        monitor.onCallEnded = { [weak self] source, label in
+            guard let self = self else { return }
+            if self.audio.isRecording {
+                self.stopCurrentRecording(
+                    defaultTitle: self.activeCallRecordingTitle ?? label,
+                    source: self.activeCallRecordingSource == .memo ? source : self.activeCallRecordingSource
+                )
+                self.activeCallRecordingSource = .memo
+                self.activeCallRecordingTitle = nil
+            }
+        }
+        if settings.autoRecord && settings.serviceEnabled {
+            monitor.startMonitoring()
+        }
     }
 
     static func recordingsDirectory() -> URL {
@@ -98,6 +130,11 @@ final class RecordingStore: ObservableObject {
                 WebDAVServer.shared.stop()
             }
         }
+        if settings.autoRecord && settings.serviceEnabled {
+            CallMonitorService.shared.startMonitoring()
+        } else {
+            CallMonitorService.shared.stopMonitoring()
+        }
     }
 
     func showToast(_ msg: String) {
@@ -121,6 +158,8 @@ final class RecordingStore: ObservableObject {
             showToast("服务已停止，请在设置右上角重新开启")
             return
         }
+        self.activeCallRecordingSource = source
+        self.activeCallRecordingTitle = title
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyyMMdd_HHmmss"
         let ext = settings.fileFormat.rawValue

@@ -3,16 +3,26 @@ import SwiftUI
 // 1. 通话录音
 struct CallRecordingSettingsView: View {
     @EnvironmentObject var store: RecordingStore
+    @StateObject private var callMonitor = CallMonitorService.shared
+
     var body: some View {
         Form {
+            Section("通话监听状态") {
+                LabeledContent("监听状态", value: callMonitor.statusDescription)
+                if !callMonitor.currentNumber.isEmpty {
+                    LabeledContent("当前通话", value: callMonitor.currentNumber)
+                }
+                LabeledContent("底层引擎", value: "CallKit + TelephonyUtilities")
+                LabeledContent("音频采集", value: "AVAudioRecorder + AudioQueue Tap")
+            }
             Section("录制策略") {
                 Toggle("自动录音", isOn: $store.settings.autoRecord)
                 Toggle("接通时录音", isOn: $store.settings.recordOnAnswer)
                 Toggle("快速录音", isOn: $store.settings.quickRecord)
                 Toggle("播放录音警告", isOn: $store.settings.playRecordWarning)
             }
-            Section("说明") {
-                Text("在 TrollStore 免签环境下，你可以通过悬浮球或快捷指令随时启动麦克风录音。系统蜂窝电话下行音轨如受 iOS 限制，建议开启免提或配合外放录制。")
+            Section("权限说明") {
+                Text("v2.0.0 已对标 TRApp 4.8.2 注入 CanTapTelephony / SystemWideTap / app-tap / CanRecordWithoutSessionActivation / callservicesd 等 TrollStore 私有 entitlements，接通来去电时可自动启动录制并在挂断后保存波形。")
                     .font(.footnote)
                     .foregroundColor(.secondary)
             }

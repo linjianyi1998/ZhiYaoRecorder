@@ -50,32 +50,34 @@ jobs:
             echo "ERROR: ZhiYaoRecorder.app not found"
             exit 1
           fi
-          rm -rf Payload ZhiYaoRecorder_v1.0.0_TrollStore.ipa
+          rm -rf Payload ZhiYaoRecorder_v2.0.0_TrollStore.ipa
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           ldid -SZhiYaoRecorder/ZhiYaoRecorder.entitlements Payload/ZhiYaoRecorder.app/ZhiYaoRecorder
-          zip -qry ZhiYaoRecorder_v1.0.0_TrollStore.ipa Payload
-          ls -lh ZhiYaoRecorder_v1.0.0_TrollStore.ipa
+          zip -qry ZhiYaoRecorder_v2.0.0_TrollStore.ipa Payload
+          ls -lh ZhiYaoRecorder_v2.0.0_TrollStore.ipa
 
       - name: Upload IPA Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZhiYaoRecorder_v1.0.0_TrollStore
-          path: ZhiYaoRecorder_v1.0.0_TrollStore.ipa
+          name: ZhiYaoRecorder_v2.0.0_TrollStore
+          path: ZhiYaoRecorder_v2.0.0_TrollStore.ipa
           retention-days: 90
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0
-          name: 知遥录音 v1.0.0 (TrollStore 免签版)
+          tag_name: v2.0.0
+          name: 知遥录音 v2.0.0 (TrollStore 免签通话增强版)
           body: |
-            ## 知遥录音 v1.0.0 · TrollStore 免签直装版
+            ## 知遥录音 v2.0.0 · TrollStore 通话录音增强版
 
-            - 适配机型：iPhone 14 Pro / iOS 16.0 - 16.6.1 / TrollStore
-            - 免签直装：已通过 `ldid` 注入 TrollStore 所需 entitlements，无需 Apple 开发者证书
+            参考 TRApp 4.8.2 架构完成以下核心升级：
+            - 补齐 `CanTapTelephony`、`SystemWideTap`、`app-tap`、`CanRecordWithoutSessionActivation`、`startrecordinginthebackground.allow`、`callservicesd`、`accessibility-window-hosting` 等 TrollStore 私有 entitlements
+            - 新增 `CallMonitorService`（CallKit `CXCallObserver` + 动态加载 `TelephonyUtilities` / `TUCallCenter` 监听来去电状态与号码，自动触发录停）
+            - 新增 `AudioQueueTapRecorder` 低层 PCM/WAV 采集引擎模块
             - 全部功能免费开放，无内购、无订阅限制、无广告
             - 作者署名：**知遥** · GitHub: `linjianyi1998`
-          files: ZhiYaoRecorder_v1.0.0_TrollStore.ipa
+          files: ZhiYaoRecorder_v2.0.0_TrollStore.ipa
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
