@@ -4,7 +4,6 @@ struct RecordingsView: View {
     @EnvironmentObject var store: RecordingStore
     @EnvironmentObject var audio: AudioService
 
-    @State private var selectedItem: RecordingItem? = nil
     @State private var showImportPicker: Bool = false
     @State private var showRecycleBin: Bool = false
     @State private var shareURL: URL? = nil
@@ -59,8 +58,8 @@ struct RecordingsView: View {
                     } else {
                         List {
                             ForEach(store.activeItems) { item in
-                                Button {
-                                    selectedItem = item
+                                NavigationLink {
+                                    RecordingDetailView(item: item)
                                 } label: {
                                     recordingRow(item)
                                 }
@@ -174,9 +173,6 @@ struct RecordingsView: View {
                             .foregroundColor(Color.zyPrimary)
                     }
                 }
-            }
-            .sheet(item: $selectedItem) { item in
-                RecordingDetailView(item: item)
             }
             .sheet(isPresented: $showImportPicker) {
                 AudioDocumentPicker { url in
@@ -386,7 +382,9 @@ struct RecordingDetailView: View {
     private let rates: [Float] = [1.0, 1.25, 1.5, 2.0]
 
     var body: some View {
-        NavigationStack {
+        ZStack {
+            AppBackgroundView(style: store.settings.backgroundStyle)
+
             Form {
                 Section("播放与波形") {
                     let url = store.fileURL(for: item)
@@ -515,23 +513,21 @@ struct RecordingDetailView: View {
                     }
                 }
             }
-            .navigationTitle("录音详情")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("关闭") { dismiss() }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("保存") {
-                        store.updateItem(item)
-                        store.showToast("已更新录音信息")
-                        dismiss()
-                    }
+            .scrollContentBackground(.hidden)
+        }
+        .navigationTitle(item.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("保存") {
+                    store.updateItem(item)
+                    store.showToast("已更新录音信息")
+                    dismiss()
                 }
             }
-            .sheet(isPresented: $showShare) {
-                ShareSheet(items: [store.fileURL(for: item)])
-            }
+        }
+        .sheet(isPresented: $showShare) {
+            ShareSheet(items: [store.fileURL(for: item)])
         }
     }
 }
