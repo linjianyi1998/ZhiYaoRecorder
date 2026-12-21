@@ -198,8 +198,12 @@ struct SettingsView: View {
                             .foregroundColor(store.settings.serviceEnabled ? Color.zyPrimary : .gray)
                     }
                     .popover(isPresented: $showShieldPopover, arrowEdge: .top) {
-                        shieldMenuContent
-                            .presentationCompactAdaptation(.popover)
+                        if #available(iOS 16.4, *) {
+                            shieldMenuContent
+                                .presentationCompactAdaptation(.popover)
+                        } else {
+                            shieldMenuContent
+                        }
                     }
                 }
             }
