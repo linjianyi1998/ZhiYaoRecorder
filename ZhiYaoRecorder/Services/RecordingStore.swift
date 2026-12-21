@@ -99,6 +99,7 @@ final class RecordingStore: ObservableObject {
         }
         monitor.onCallConnected = { [weak self] source, label in
             guard let self = self else { return }
+            DiagnosticLog.shared.add("触发通话接通: \(label) service=\(self.settings.serviceEnabled) auto=\(self.settings.autoRecord) appAllow=\(self.settings.appAllowAutoRecord) isRec=\(self.audio.isRecording)")
             guard self.settings.serviceEnabled else { return }
             if self.settings.floatingBallCallDetect && self.settings.appAllowFloatingBall {
                 GlobalHUDController.shared.show()
@@ -585,7 +586,9 @@ final class RecordingStore: ObservableObject {
                 DiagnosticLog.shared.add("开始录音: \(source.displayName) (\(ext.uppercased()))")
                 self.showToast("开始录音 · \(ext.uppercased())")
             case .failure(let error):
-                self.showToast(error.localizedDescription)
+                let msg = "录音启动失败: \(error.localizedDescription)"
+                DiagnosticLog.shared.add(msg)
+                self.showToast(msg)
             }
         }
     }

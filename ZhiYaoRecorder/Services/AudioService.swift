@@ -53,7 +53,7 @@ final class AudioService: NSObject, ObservableObject {
                 try session.setCategory(
                     .playAndRecord,
                     mode: .default,
-                    options: [.defaultToSpeaker, .allowBluetooth, .mixWithOthers]
+                    options: [.allowBluetooth, .mixWithOthers]
                 )
                 try session.setActive(true)
 

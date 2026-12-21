@@ -31,9 +31,15 @@ final class GlobalHUDController: ObservableObject {
     func show() {
         DispatchQueue.main.async {
             if let w = self.hudWindow {
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
                 w.alpha = 1.0
                 w.isHidden = false
+                w.layer.opacity = 1.0
+                CATransaction.commit()
+                CATransaction.flush()
                 self.isShowing = true
+                DiagnosticLog.shared.add("GlobalHUD: show() 已 flush (ctx:\(self.registeredContextID))")
                 if self.registeredContextID == 0 {
                     self.registerIfNeeded(window: w)
                 }
@@ -176,7 +182,12 @@ final class GlobalHUDController: ObservableObject {
     func hide() {
         DispatchQueue.main.async {
             // 保留已注册的全局 contextID，仅透明隐藏，下次通话零延迟瞬间弹出
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
             self.hudWindow?.alpha = 0.0
+            self.hudWindow?.layer.opacity = 0.0
+            CATransaction.commit()
+            CATransaction.flush()
             self.isShowing = false
             self.lastStatus = self.registeredContextID != 0 ? "已就绪隐藏 (ctx:\(self.registeredContextID))" : "已隐藏"
         }
